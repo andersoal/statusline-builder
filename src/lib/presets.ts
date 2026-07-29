@@ -64,7 +64,7 @@ export const PRESETS: Preset[] = [
         seg('cwd', { icon: '📁' }),
         seg('git_branch', { icon: '🌿' }),
         seg('git_status'),
-        seg('context_pct', { icon: '🧠' }),
+        seg('context', { icon: '🧠', options: { showPct: true } }),
       ],
     }),
   },
@@ -80,7 +80,7 @@ export const PRESETS: Preset[] = [
         seg('model', { fg: '#16181d', bg: '#d97757' }),
         seg('cwd', { fg: '#16181d', bg: '#61afef' }),
         seg('git_branch', { fg: '#16181d', bg: '#98c379', icon: '' }),
-        seg('context_pct', { fg: '#16181d', bg: '#56b6c2' }),
+        seg('context', { fg: '#16181d', bg: '#56b6c2', options: { showPct: true } }),
         seg('cost', { fg: '#16181d', bg: '#e5c07b' }),
       ],
     }),
@@ -112,9 +112,9 @@ export const PRESETS: Preset[] = [
       segments: [
         seg('model'),
         seg('cwd'),
-        seg('context_bar', { options: { width: 12 } }),
-        seg('context_pct'),
-        seg('context_tokens'),
+        seg('context', {
+          options: { showBar: true, showPct: true, showTokens: true, width: 12 },
+        }),
       ],
     }),
   },
@@ -136,8 +136,7 @@ export const PRESETS: Preset[] = [
         seg('git_status'),
         seg('worktree'),
         seg('pr'),
-        seg('context_bar'),
-        seg('context_pct'),
+        seg('context'),
         seg('cost'),
         seg('duration'),
         seg('version'),
@@ -192,13 +191,24 @@ const packSegment = (s: Segment): PackedSegment => {
 }
 
 /**
- * `rate_limit_5h_reset` / `rate_limit_7d_reset` were briefly their own
- * segments before the reset folded into the rate-limit segment as an option.
- * Links shared in that window still decode.
+ * Segments that folded into a neighbour as options. Links shared before the
+ * merge still decode, landing on the segment that absorbed them.
  */
 const RETIRED_KINDS: Record<string, { kind: SegmentKind; options: SegmentOptions }> = {
   rate_limit_5h_reset: { kind: 'rate_limit_5h', options: { rateShow: 'reset' } },
   rate_limit_7d_reset: { kind: 'rate_limit_7d', options: { rateShow: 'reset' } },
+  context_bar: {
+    kind: 'context',
+    options: { showBar: true, showPct: false, showTokens: false },
+  },
+  context_pct: {
+    kind: 'context',
+    options: { showBar: false, showPct: true, showTokens: false },
+  },
+  context_tokens: {
+    kind: 'context',
+    options: { showBar: false, showPct: false, showTokens: true },
+  },
 }
 
 /**

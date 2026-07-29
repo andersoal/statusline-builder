@@ -1,4 +1,4 @@
-import { BAR_STYLES, DEFS_BY_KIND, progressBar } from '../lib/segments'
+import { BAR_STYLES, DEFS_BY_KIND, contextText, progressBar } from '../lib/segments'
 import type {
   BarStyle,
   Config,
@@ -80,6 +80,61 @@ function BarStylePicker({
         ))}
       </div>
     </Field>
+  )
+}
+
+function ContextOptions({
+  options,
+  setOpt,
+}: {
+  options: SegmentOptions
+  setOpt: (patch: Partial<SegmentOptions>) => void
+}) {
+  const preview = contextText(42, 84_500, 200_000, options)
+
+  return (
+    <>
+      <Field label="Show" hint={preview ? `Renders as ${preview}` : 'Pick at least one part.'}>
+        <div className="flex flex-col gap-2.5">
+          <Toggle
+            label="Usage bar"
+            checked={options.showBar === true}
+            onChange={(showBar) => setOpt({ showBar })}
+          />
+          <Toggle
+            label="Percentage"
+            checked={options.showPct === true}
+            onChange={(showPct) => setOpt({ showPct })}
+          />
+          <Toggle
+            label="Token counts"
+            hint="Tokens in context against the window size."
+            checked={options.showTokens === true}
+            onChange={(showTokens) => setOpt({ showTokens })}
+          />
+        </div>
+      </Field>
+
+      {options.showBar && (
+        <>
+          <Field label={`Bar width — ${options.width ?? 10} characters`}>
+            <input
+              type="range"
+              min={4}
+              max={24}
+              value={options.width ?? 10}
+              onChange={(e) => setOpt({ width: Number(e.target.value) })}
+              className="w-full accent-[#d97757]"
+            />
+          </Field>
+          <BarStylePicker
+            value={options.barStyle}
+            width={options.width ?? 10}
+            onChange={(barStyle) => setOpt({ barStyle })}
+          />
+        </>
+      )}
+    </>
   )
 }
 
@@ -287,6 +342,10 @@ function SegmentInspector({
               ]}
             />
           </Field>
+        )}
+
+        {def.opts?.includes('context') && (
+          <ContextOptions options={segment.options} setOpt={setOpt} />
         )}
 
         {def.opts?.includes('rateLimit') && (

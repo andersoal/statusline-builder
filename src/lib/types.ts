@@ -20,9 +20,7 @@ export type SegmentKind =
   | 'worktree'
   | 'pr'
   // context & limits
-  | 'context_bar'
-  | 'context_pct'
-  | 'context_tokens'
+  | 'context'
   | 'rate_limit_5h'
   | 'rate_limit_7d'
   // cost & activity
@@ -58,8 +56,12 @@ export interface SegmentOptions {
   barStyle?: BarStyle
   /** rate limit: used percentage, reset time, or both */
   rateShow?: RateShow
-  /** rate limit: draw a usage bar ahead of the text */
+  /** rate limit / context: draw a usage bar ahead of the text */
   showBar?: boolean
+  /** context: show the used percentage */
+  showPct?: boolean
+  /** context: show token counts against the window size */
+  showTokens?: boolean
   /** rate limit: how `resets_at` reads */
   timeStyle?: TimeStyle
   /** hide the segment entirely when the underlying value is empty/false */

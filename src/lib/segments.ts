@@ -1,7 +1,14 @@
 import type { BarStyle, PreviewEnv, SegmentKind, SegmentOptions, StatusLineInput } from './types'
 
 export type HelperName = 'tilde' | 'short' | 'dur' | 'bar' | 'kilo' | 'until' | 'clockat'
-export type OptionKey = 'pathStyle' | 'decimals' | 'value' | 'width' | 'barStyle' | 'rateLimit'
+export type OptionKey =
+  | 'pathStyle'
+  | 'decimals'
+  | 'value'
+  | 'width'
+  | 'barStyle'
+  | 'rateLimit'
+  | 'context'
 
 export type SegmentGroup =
   | 'Model & Session'
@@ -201,6 +208,45 @@ export const BAR_STYLES: { id: BarStyle; label: string; fill: string; empty: str
 
 export const barGlyphs = (style: BarStyle | undefined) =>
   BAR_STYLES.find((s) => s.id === style) ?? BAR_STYLES[0]
+
+/**
+ * Context usage: a bar, the percentage, and token counts, in that order.
+ * Any subset can be switched off. Token counts go in parentheses behind the
+ * percentage, the same shape a rate limit uses for its reset — the numbers are
+ * the detail behind the headline figure.
+ *
+ * These are parts of one measurement, so they live in one segment: as separate
+ * segments the configured separator landed between them ("▓▓▓░░ | 42%"), which
+ * read as unrelated values. Adding the segment twice still splits them across
+ * lines or colours when that is what you want.
+ */
+export const contextText = (
+  pct: number,
+  inTokens: number,
+  size: number,
+  o: SegmentOptions,
+): string | null => {
+  const parts: string[] = []
+  if (o.showBar) parts.push(progressBar(pct, o.width ?? 10, o.barStyle))
+  if (o.showPct) parts.push(`${Math.round(pct)}%`)
+  if (o.showTokens) {
+    const tokens = `${kilo(inTokens)}/${kilo(size)}`
+    parts.push(o.showPct ? `(${tokens})` : tokens)
+  }
+  return parts.length ? parts.join(' ') : null
+}
+
+/** The bash equivalent of `contextText`. */
+export const contextBash = (o: SegmentOptions): string => {
+  const parts: string[] = []
+  if (o.showBar) parts.push(barBash('{SL_CTX_PCT}', o))
+  if (o.showPct) parts.push(`$(printf '%.0f%%' "\${SL_CTX_PCT:-0}")`)
+  if (o.showTokens) {
+    const tokens = '$(sl_kilo "$SL_CTX_IN")/$(sl_kilo "$SL_CTX_SIZE")'
+    parts.push(o.showPct ? `(${tokens})` : tokens)
+  }
+  return parts.join(' ')
+}
 
 /** `sl_bar <pct> <width> <fill> <empty>` — the glyphs travel as arguments. */
 export const barBash = (pctVar: string, o: SegmentOptions) => {
@@ -490,49 +536,32 @@ fi`,
 
   // ── Context & Limits ──────────────────────────────────────────────
   {
-    kind: 'context_bar',
-    label: 'Context bar',
+    kind: 'context',
+    label: 'Context window',
     group: 'Context & Limits',
-    desc: 'Visual bar of context window usage.',
+    desc: 'Context window usage: a bar, the percentage, and token counts.',
     icon: '',
     fg: C.cyan,
     bg: C.cyan,
-    defaults: { width: 10, barStyle: 'shaded' },
-    opts: ['width', 'barStyle'],
-    helpers: ['bar'],
-    vars: { SL_CTX_PCT: '.context_window.used_percentage // 0' },
-    expr: (o) => barBash('{SL_CTX_PCT}', o),
-    preview: (d, _e, o) =>
-      progressBar(d.context_window.used_percentage ?? 0, o.width ?? 10, o.barStyle),
-  },
-  {
-    kind: 'context_pct',
-    label: 'Context %',
-    group: 'Context & Limits',
-    desc: 'Percentage of the context window in use.',
-    icon: '',
-    fg: C.cyan,
-    bg: C.cyan,
-    vars: { SL_CTX_PCT: '.context_window.used_percentage // 0' },
-    pre: () => `v="$(printf '%.0f%%' "\${SL_CTX_PCT:-0}")"`,
-    preview: (d) => `${Math.round(d.context_window.used_percentage ?? 0)}%`,
-  },
-  {
-    kind: 'context_tokens',
-    label: 'Context tokens',
-    group: 'Context & Limits',
-    desc: 'Tokens in context vs. the window size, e.g. "15.5k/200.0k".',
-    icon: '',
-    fg: C.cyan,
-    bg: C.cyan,
-    helpers: ['kilo'],
+    defaults: { showBar: true, showPct: true, showTokens: false, width: 10, barStyle: 'shaded' },
+    opts: ['context'],
+    helpers: (o) => [
+      ...(o.showBar ? [('bar' as const)] : []),
+      ...(o.showTokens ? [('kilo' as const)] : []),
+    ],
     vars: {
+      SL_CTX_PCT: '.context_window.used_percentage // 0',
       SL_CTX_IN: '.context_window.total_input_tokens // 0',
       SL_CTX_SIZE: '.context_window.context_window_size // 0',
     },
-    expr: () => '$(sl_kilo "$SL_CTX_IN")/$(sl_kilo "$SL_CTX_SIZE")',
-    preview: (d) =>
-      `${kilo(d.context_window.total_input_tokens)}/${kilo(d.context_window.context_window_size)}`,
+    expr: (o) => contextBash(o),
+    preview: (d, _e, o) =>
+      contextText(
+        d.context_window.used_percentage ?? 0,
+        d.context_window.total_input_tokens,
+        d.context_window.context_window_size,
+        o,
+      ),
   },
   {
     kind: 'rate_limit_5h',
