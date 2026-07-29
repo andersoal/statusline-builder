@@ -1,5 +1,7 @@
 # Status Line Builder
 
+**[yh-seo.github.io/statusline-builder](https://yh-seo.github.io/statusline-builder/)**
+
 A browser tool for building a `statusline.sh` for [Claude Code](https://docs.claude.com/en/docs/claude-code/statusline). Pick segments, style them, watch the result render against a realistic payload, then copy the script.
 
 Everything runs client-side — no payload, config or script leaves the browser.
@@ -36,7 +38,10 @@ Verified against every preset x every sample payload x all three parser modes.
 pnpm install
 pnpm dev      # http://localhost:5173
 pnpm build
+pnpm preview
 ```
+
+Pushing to `main` builds and publishes to GitHub Pages via `.github/workflows/deploy.yml`. The Vite `base` is `./`, so the bundle works from the `/statusline-builder/` subpath as well as from a domain root.
 
 ## Layout
 
