@@ -1,0 +1,135 @@
+import { Fragment } from 'react'
+import { POWERLINE_GLYPH, renderParts, separatorText } from '../lib/render'
+import { SCENARIOS } from '../lib/sample'
+import type { Config } from '../lib/types'
+import { cx } from './ui'
+
+export function StatusLine({
+  cfg,
+  scenarioId,
+  onSelect,
+  selectedId,
+}: {
+  cfg: Config
+  scenarioId: string
+  onSelect?: (id: string) => void
+  selectedId?: string | null
+}) {
+  const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0]
+  const parts = renderParts(cfg, scenario.data, scenario.env)
+
+  if (parts.length === 0)
+    return <span className="text-ink-600 italic">nothing to show for this payload</span>
+
+  const ring = (id: string) =>
+    selectedId === id ? 'outline outline-2 outline-offset-1 outline-brand/70 rounded-[3px]' : ''
+
+  if (cfg.separator === 'powerline') {
+    return (
+      <span className="whitespace-pre">
+        {parts.map((p, i) => (
+          <Fragment key={p.id}>
+            {i > 0 && (
+              <span style={{ color: parts[i - 1].bg, background: p.bg }}>{POWERLINE_GLYPH}</span>
+            )}
+            <span
+              onClick={() => onSelect?.(p.id)}
+              className={cx(onSelect && 'cursor-pointer', ring(p.id))}
+              style={{ color: p.fg, background: p.bg, fontWeight: cfg.bold ? 700 : 400 }}
+            >{` ${p.text} `}</span>
+          </Fragment>
+        ))}
+        <span style={{ color: parts[parts.length - 1].bg }}>{POWERLINE_GLYPH}</span>
+      </span>
+    )
+  }
+
+  const sep = separatorText(cfg)
+  return (
+    <span className="whitespace-pre">
+      {parts.map((p, i) => (
+        <Fragment key={p.id}>
+          {i > 0 && <span style={{ color: cfg.separatorColor }}>{sep}</span>}
+          <span
+            onClick={() => onSelect?.(p.id)}
+            className={cx(onSelect && 'cursor-pointer', ring(p.id))}
+            style={{ color: p.fg, fontWeight: cfg.bold ? 700 : 400 }}
+          >
+            {p.text}
+          </span>
+        </Fragment>
+      ))}
+    </span>
+  )
+}
+
+export function Preview({
+  cfg,
+  scenarioId,
+  setScenarioId,
+  selectedId,
+  onSelect,
+}: {
+  cfg: Config
+  scenarioId: string
+  setScenarioId: (id: string) => void
+  selectedId: string | null
+  onSelect: (id: string) => void
+}) {
+  const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0]
+
+  return (
+    <div className="rounded-xl border border-ink-800 bg-ink-900 overflow-hidden">
+      <div className="flex flex-wrap items-center gap-1 px-3 py-2 border-b border-ink-800">
+        <div className="flex gap-1.5 mr-3">
+          <i className="h-3 w-3 rounded-full bg-[#ff5f57]" />
+          <i className="h-3 w-3 rounded-full bg-[#febc2e]" />
+          <i className="h-3 w-3 rounded-full bg-[#28c840]" />
+        </div>
+        {SCENARIOS.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            title={s.hint}
+            onClick={() => setScenarioId(s.id)}
+            className={cx(
+              'h-7 rounded-md px-2.5 text-xs font-medium transition-colors',
+              s.id === scenarioId
+                ? 'bg-ink-800 text-ink-50'
+                : 'text-ink-400 hover:text-ink-200 hover:bg-ink-850',
+            )}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+
+      <div
+        className="px-4 py-5 font-mono text-[13px] leading-relaxed overflow-x-auto"
+        style={{ background: cfg.terminalBg }}
+      >
+        <div className="text-ink-600">
+          <span className="text-[#98c379]">❯</span> claude
+        </div>
+        <div className="mt-3 mb-1" style={{ paddingLeft: `${cfg.padding}ch` }}>
+          <StatusLine
+            cfg={cfg}
+            scenarioId={scenarioId}
+            selectedId={selectedId}
+            onSelect={onSelect}
+          />
+        </div>
+        <div className="mt-2 text-ink-600">
+          <span className="text-ink-700">│</span> <span className="text-ink-600">&gt; </span>
+          <span className="inline-block w-[7px] h-[15px] align-middle bg-ink-400 animate-pulse" />
+        </div>
+      </div>
+
+      <p className="px-4 py-2 text-[11px] text-ink-600 border-t border-ink-800">
+        {scenario.hint}
+        {cfg.separator === 'powerline' &&
+          ' · Powerline arrows need a Nerd Font in your terminal.'}
+      </p>
+    </div>
+  )
+}

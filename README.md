@@ -1,32 +1,46 @@
-# React + TypeScript + Vite
+# Status Line Builder
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A browser tool for building a `statusline.sh` for [Claude Code](https://docs.claude.com/en/docs/claude-code/statusline). Pick segments, style them, watch the result render against a realistic payload, then copy the script.
 
-Currently, two official plugins are available:
+Everything runs client-side — no payload, config or script leaves the browser.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Why
 
-## React Compiler
+Claude Code pipes a JSON blob into your status line command on every update and expects styled text on stdout. Writing that by hand means learning the payload schema, remembering which fields are optional, and reloading Claude Code to see whether the colours look right.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+This builder handles all three:
 
-## Expanding the Oxlint configuration
+- **The full payload.** Every documented field is available as a segment — model, cwd, git, context window usage, rate limits, cost, PR state, worktree, effort, vim mode.
+- **Optional fields are visible.** Four sample payloads (mid-session, fresh session, worktree + agent, no git) show which segments quietly disappear when a field is absent, so you find out here rather than in your terminal.
+- **The preview is the output.** Colours are emitted as 24-bit ANSI, so what the browser draws is what the terminal draws.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+## Generated script
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+The output is a plain `bash` script with no runtime dependencies beyond a JSON parser:
+
+- **Parsing** — one `jq` invocation that emits shell assignments, with a `python3` fallback when `jq` is missing.
+- **Git** — optional 3-second cache keyed by `session_id`, as the docs recommend for large repos.
+- **Compatibility** — targets bash 3.2, so it runs on a stock macOS `/bin/bash`.
+
+Verified against every preset x every sample payload x all three parser modes.
+
+## Development
+
+```bash
+pnpm install
+pnpm dev      # http://localhost:5173
+pnpm build
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Layout
+
+```
+src/lib/types.ts      the status line payload schema
+src/lib/segments.ts   segment catalogue - bash generation and preview rendering, side by side
+src/lib/generate.ts   assembles statusline.sh and the settings.json snippet
+src/lib/render.ts     preview renderer, mirrors the generated script
+src/lib/presets.ts    starting points and share-link encoding
+src/lib/sample.ts     the four sample payloads
+```
+
+Each segment declares its jq path, its bash expression and its preview value in one place, so the browser preview and the generated script cannot drift apart.
