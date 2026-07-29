@@ -1,7 +1,7 @@
 import type { PreviewEnv, SegmentKind, SegmentOptions, StatusLineInput } from './types'
 
 export type HelperName = 'tilde' | 'short' | 'dur' | 'bar' | 'kilo' | 'until' | 'clockat'
-export type OptionKey = 'pathStyle' | 'decimals' | 'value' | 'width' | 'timeStyle'
+export type OptionKey = 'pathStyle' | 'decimals' | 'value' | 'width' | 'rateLimit'
 
 export type SegmentGroup =
   | 'Model & Session'
@@ -93,11 +93,16 @@ export const kilo = (n: number) => {
   return String(Math.round(n || 0))
 }
 
-/** Time from now until an epoch, e.g. "2h 14m". Never counts below zero. */
+/**
+ * Time from now until an epoch, e.g. "45m", "2h 14m", "2d 13h". Never counts
+ * below zero. The 7-day window needs the day tier — without it a fresh weekly
+ * limit reads "168h 0m".
+ */
 export const humanUntil = (epoch: number, now: number) => {
   const d = Math.max(0, (epoch || 0) - now)
   if (d < 3600) return `${Math.floor(d / 60)}m`
-  return `${Math.floor(d / 3600)}h ${Math.floor((d % 3600) / 60)}m`
+  if (d < 86400) return `${Math.floor(d / 3600)}h ${Math.floor((d % 3600) / 60)}m`
+  return `${Math.floor(d / 86400)}d ${Math.floor((d % 86400) / 3600)}h`
 }
 
 /** Local wall-clock time of an epoch, matching what `date` prints in the shell. */
@@ -107,6 +112,67 @@ export const clockAt = (epoch: number) =>
     minute: '2-digit',
     hour12: false,
   })
+
+/**
+ * A rate-limit window renders the used percentage, its reset time, or both.
+ * Combined, the reset goes in parentheses — "5h 24% (2h 14m left)" — which is
+ * what these windows are usually read as. The "5h"/"7d" label can be dropped
+ * when an icon or a neighbouring segment already says which window it is.
+ */
+export const rateLimitText = (
+  label: string,
+  pct: number | undefined,
+  resetsAt: number | undefined,
+  now: number,
+  o: SegmentOptions,
+): string | null => {
+  const show = o.rateShow ?? 'both'
+  const clock = o.timeStyle === 'clock'
+  const prefix = o.hideLabel ? '' : `${label} `
+
+  if (show === 'reset') {
+    if (!resetsAt) return null
+    const value = clock ? clockAt(resetsAt) : humanUntil(resetsAt, now)
+    // "5h in 2h 14m" reads well; a bare "in 2h 14m" does not, so the
+    // connector goes away with the label it belongs to.
+    return o.hideLabel ? value : `${prefix}${clock ? 'at' : 'in'} ${value}`
+  }
+
+  if (pct === undefined) return null
+  const percent = `${Math.round(pct)}%`
+  if (show === 'percent' || !resetsAt) return prefix + percent
+
+  const inner = clock ? `resets ${clockAt(resetsAt)}` : `${humanUntil(resetsAt, now)} left`
+  return `${prefix}${percent} (${inner})`
+}
+
+/** The bash equivalent of `rateLimitText`, assembled from the two shell vars. */
+export const rateLimitBash = (
+  label: string,
+  pctVar: string,
+  resetVar: string,
+  o: SegmentOptions,
+): string => {
+  const show = o.rateShow ?? 'both'
+  const clock = o.timeStyle === 'clock'
+  const prefix = o.hideLabel ? '' : `${label} `
+  const reset = clock ? `$(sl_clockat "$${resetVar}")` : `$(sl_until "$${resetVar}")`
+  const percent = `$(printf '%.0f%%' "$${pctVar}")`
+
+  if (show === 'reset')
+    return `v=""
+[ -n "$${resetVar}" ] && v="${o.hideLabel ? '' : `${prefix}${clock ? 'at' : 'in'} `}${reset}"`
+
+  if (show === 'percent')
+    return `v=""
+[ -n "$${pctVar}" ] && v="${prefix}${percent}"`
+
+  return `v=""
+if [ -n "$${pctVar}" ]; then
+  v="${prefix}${percent}"
+  [ -n "$${resetVar}" ] && v="$v (${clock ? `resets ${reset}` : `${reset} left`})"
+fi`
+}
 
 export const progressBar = (pct: number, width: number) => {
   const filled = Math.min(width, Math.max(0, Math.floor(((pct || 0) * width) / 100)))
@@ -436,81 +502,53 @@ fi`,
     kind: 'rate_limit_5h',
     label: '5h rate limit',
     group: 'Context & Limits',
-    desc: '5-hour usage window. Pro/Max plans only, after the first response.',
+    desc: '5-hour usage window: percentage used, when it resets, or both. Pro/Max plans only.',
     icon: '',
     fg: C.yellow,
     bg: C.yellow,
     optionalField: true,
-    vars: { SL_RL_5H: '.rate_limits.five_hour.used_percentage // ""' },
-    pre: () => `v=""
-[ -n "$SL_RL_5H" ] && v="5h $(printf '%.0f%%' "$SL_RL_5H")"`,
-    preview: (d) =>
-      d.rate_limits?.five_hour
-        ? `5h ${Math.round(d.rate_limits.five_hour.used_percentage)}%`
-        : null,
+    defaults: { rateShow: 'both', timeStyle: 'countdown' },
+    opts: ['rateLimit'],
+    helpers: ['until', 'clockat'],
+    vars: {
+      SL_RL_5H: '.rate_limits.five_hour.used_percentage // ""',
+      SL_RL_5H_RESET: '.rate_limits.five_hour.resets_at // ""',
+    },
+    pre: (o) => rateLimitBash('5h', 'SL_RL_5H', 'SL_RL_5H_RESET', o),
+    preview: (d, env, o) =>
+      rateLimitText(
+        '5h',
+        d.rate_limits?.five_hour?.used_percentage,
+        d.rate_limits?.five_hour?.resets_at,
+        env.now,
+        o,
+      ),
   },
   {
     kind: 'rate_limit_7d',
     label: '7d rate limit',
     group: 'Context & Limits',
-    desc: '7-day usage window. Pro/Max plans only, after the first response.',
+    desc: '7-day usage window: percentage used, when it resets, or both. Pro/Max plans only.',
     icon: '',
     fg: C.yellow,
     bg: C.yellow,
     optionalField: true,
-    vars: { SL_RL_7D: '.rate_limits.seven_day.used_percentage // ""' },
-    pre: () => `v=""
-[ -n "$SL_RL_7D" ] && v="7d $(printf '%.0f%%' "$SL_RL_7D")"`,
-    preview: (d) =>
-      d.rate_limits?.seven_day
-        ? `7d ${Math.round(d.rate_limits.seven_day.used_percentage)}%`
-        : null,
-  },
-  {
-    kind: 'rate_limit_5h_reset',
-    label: '5h limit reset',
-    group: 'Context & Limits',
-    desc: 'When the 5-hour window rolls over — time remaining, or the clock time.',
-    icon: '',
-    fg: C.yellow,
-    bg: C.yellow,
-    optionalField: true,
-    defaults: { timeStyle: 'countdown' },
-    opts: ['timeStyle'],
+    defaults: { rateShow: 'both', timeStyle: 'countdown' },
+    opts: ['rateLimit'],
     helpers: ['until', 'clockat'],
-    vars: { SL_RL_5H_RESET: '.rate_limits.five_hour.resets_at // ""' },
-    pre: (o) => `v=""
-[ -n "$SL_RL_5H_RESET" ] && v="${
-      o.timeStyle === 'clock' ? '5h at $(sl_clockat' : '5h in $(sl_until'
-    } "$SL_RL_5H_RESET")"`,
-    preview: (d, env, o) => {
-      const at = d.rate_limits?.five_hour?.resets_at
-      if (!at) return null
-      return o.timeStyle === 'clock' ? `5h at ${clockAt(at)}` : `5h in ${humanUntil(at, env.now)}`
+    vars: {
+      SL_RL_7D: '.rate_limits.seven_day.used_percentage // ""',
+      SL_RL_7D_RESET: '.rate_limits.seven_day.resets_at // ""',
     },
-  },
-  {
-    kind: 'rate_limit_7d_reset',
-    label: '7d limit reset',
-    group: 'Context & Limits',
-    desc: 'When the 7-day window rolls over — time remaining, or the clock time.',
-    icon: '',
-    fg: C.yellow,
-    bg: C.yellow,
-    optionalField: true,
-    defaults: { timeStyle: 'countdown' },
-    opts: ['timeStyle'],
-    helpers: ['until', 'clockat'],
-    vars: { SL_RL_7D_RESET: '.rate_limits.seven_day.resets_at // ""' },
-    pre: (o) => `v=""
-[ -n "$SL_RL_7D_RESET" ] && v="${
-      o.timeStyle === 'clock' ? '7d at $(sl_clockat' : '7d in $(sl_until'
-    } "$SL_RL_7D_RESET")"`,
-    preview: (d, env, o) => {
-      const at = d.rate_limits?.seven_day?.resets_at
-      if (!at) return null
-      return o.timeStyle === 'clock' ? `7d at ${clockAt(at)}` : `7d in ${humanUntil(at, env.now)}`
-    },
+    pre: (o) => rateLimitBash('7d', 'SL_RL_7D', 'SL_RL_7D_RESET', o),
+    preview: (d, env, o) =>
+      rateLimitText(
+        '7d',
+        d.rate_limits?.seven_day?.used_percentage,
+        d.rate_limits?.seven_day?.resets_at,
+        env.now,
+        o,
+      ),
   },
 
   // ── Cost & Activity ───────────────────────────────────────────────

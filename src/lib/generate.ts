@@ -72,7 +72,8 @@ const HELPERS: Record<HelperName, string> = {
   d=$(( \${1:-0} - $(date +%s) ))
   [ "$d" -lt 0 ] && d=0
   if [ "$d" -lt 3600 ]; then printf '%dm' $((d / 60))
-  else printf '%dh %dm' $((d / 3600)) $(((d % 3600) / 60)); fi
+  elif [ "$d" -lt 86400 ]; then printf '%dh %dm' $((d / 3600)) $(((d % 3600) / 60))
+  else printf '%dd %dh' $((d / 86400)) $(((d % 86400) / 3600)); fi
 }`,
   // BSD date takes -r <epoch>; GNU date reads -r as a reference file and fails,
   // so it falls through to the -d @<epoch> form.

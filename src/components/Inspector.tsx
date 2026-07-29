@@ -2,7 +2,9 @@ import { DEFS_BY_KIND } from '../lib/segments'
 import type {
   Config,
   PathStyle,
+  RateShow,
   Segment,
+  SegmentOptions,
   SeparatorStyle,
   JsonParser,
   TimeStyle,
@@ -39,6 +41,69 @@ function SwatchRow({ value, onChange }: { value: string; onChange: (v: string) =
         />
       ))}
     </div>
+  )
+}
+
+function RateLimitOptions({
+  label,
+  options,
+  setOpt,
+}: {
+  label: string
+  options: SegmentOptions
+  setOpt: (patch: Partial<SegmentOptions>) => void
+}) {
+  const show = options.rateShow ?? 'both'
+  const clock = options.timeStyle === 'clock'
+  const prefix = options.hideLabel ? '' : `${label} `
+  const reset = clock ? 'resets 18:30' : '2h 14m left'
+
+  return (
+    <>
+      <Field label="Show">
+        <Select<RateShow>
+          value={show}
+          onChange={(rateShow) => setOpt({ rateShow })}
+          options={[
+            { value: 'both', label: `Both — ${prefix}24% (${reset})` },
+            { value: 'percent', label: `Used only — ${prefix}24%` },
+            {
+              value: 'reset',
+              label: `Reset only — ${
+                options.hideLabel
+                  ? clock
+                    ? '18:30'
+                    : '2h 14m'
+                  : `${prefix}${clock ? 'at 18:30' : 'in 2h 14m'}`
+              }`,
+            },
+          ]}
+        />
+      </Field>
+
+      {show !== 'percent' && (
+        <Field
+          label="Reset display"
+          hint="A countdown needs a refresh interval below to stay accurate."
+        >
+          <Select<TimeStyle>
+            value={options.timeStyle ?? 'countdown'}
+            onChange={(timeStyle) => setOpt({ timeStyle })}
+            options={[
+              { value: 'countdown', label: 'Time remaining — 2h 14m' },
+              { value: 'clock', label: 'Clock time — 18:30' },
+            ]}
+          />
+        </Field>
+      )}
+
+      <Toggle
+        label={`Hide the "${label}" label`}
+        hint="Useful when an icon or a neighbouring segment already names the window."
+        checked={options.hideLabel === true}
+        onChange={(hideLabel) => setOpt({ hideLabel })}
+      />
+    </>
   )
 }
 
@@ -179,20 +244,12 @@ function SegmentInspector({
           </Field>
         )}
 
-        {def.opts?.includes('timeStyle') && (
-          <Field
-            label="Reset display"
-            hint="A countdown needs a refresh interval below to stay accurate."
-          >
-            <Select<TimeStyle>
-              value={segment.options.timeStyle ?? 'countdown'}
-              onChange={(timeStyle) => setOpt({ timeStyle })}
-              options={[
-                { value: 'countdown', label: 'Time remaining — 5h in 2h 14m' },
-                { value: 'clock', label: 'Clock time — 5h at 18:30' },
-              ]}
-            />
-          </Field>
+        {def.opts?.includes('rateLimit') && (
+          <RateLimitOptions
+            label={segment.kind === 'rate_limit_7d' ? '7d' : '5h'}
+            options={segment.options}
+            setOpt={setOpt}
+          />
         )}
 
         {def.opts?.includes('decimals') && (

@@ -88,16 +88,17 @@ export const PRESETS: Preset[] = [
   {
     id: 'budget',
     name: 'Budget watch',
-    desc: 'Cost, session time, lines changed, and both rate-limit windows.',
+    desc: 'Cost, session time, and both rate-limit windows with their resets.',
     build: () => ({
       ...base,
+      refreshInterval: 30,
       segments: [
         seg('model'),
         seg('cost', { icon: '💰', options: { decimals: 2 } }),
         seg('duration', { icon: '⏱' }),
         seg('lines_changed'),
-        seg('rate_limit_5h'),
-        seg('rate_limit_7d'),
+        seg('rate_limit_5h', { options: { rateShow: 'both', timeStyle: 'countdown' } }),
+        seg('rate_limit_7d', { options: { rateShow: 'both', timeStyle: 'countdown' } }),
       ],
     }),
   },
@@ -190,7 +191,27 @@ const packSegment = (s: Segment): PackedSegment => {
   return p
 }
 
+/**
+ * `rate_limit_5h_reset` / `rate_limit_7d_reset` were briefly their own
+ * segments before the reset folded into the rate-limit segment as an option.
+ * Links shared in that window still decode.
+ */
+const RETIRED_KINDS: Record<string, { kind: SegmentKind; options: SegmentOptions }> = {
+  rate_limit_5h_reset: { kind: 'rate_limit_5h', options: { rateShow: 'reset' } },
+  rate_limit_7d_reset: { kind: 'rate_limit_7d', options: { rateShow: 'reset' } },
+}
+
 const unpackSegment = (p: PackedSegment): Segment | null => {
+  const retired = RETIRED_KINDS[p.k]
+  if (retired) {
+    const s = makeSegment(retired.kind)
+    s.options = { ...s.options, ...retired.options, ...(p.o ?? {}) }
+    if (p.i !== undefined) s.icon = p.i
+    if (p.x !== undefined) s.suffix = p.x
+    if (p.f !== undefined) s.fg = p.f
+    if (p.b !== undefined) s.bg = p.b
+    return s
+  }
   if (!DEFS_BY_KIND[p.k]) return null
   const s = makeSegment(p.k)
   if (p.i !== undefined) s.icon = p.i

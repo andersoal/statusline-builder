@@ -25,8 +25,6 @@ export type SegmentKind =
   | 'context_tokens'
   | 'rate_limit_5h'
   | 'rate_limit_7d'
-  | 'rate_limit_5h_reset'
-  | 'rate_limit_7d_reset'
   // cost & activity
   | 'cost'
   | 'lines_changed'
@@ -43,6 +41,8 @@ export type SegmentKind =
 export type PathStyle = 'basename' | 'tilde' | 'short' | 'full'
 /** How an epoch timestamp reads: time remaining, or wall-clock time of day. */
 export type TimeStyle = 'countdown' | 'clock'
+/** Which halves of a rate-limit window a segment renders. */
+export type RateShow = 'percent' | 'reset' | 'both'
 
 export interface SegmentOptions {
   pathStyle?: PathStyle
@@ -52,8 +52,12 @@ export interface SegmentOptions {
   value?: string
   /** context bar width */
   width?: number
-  /** rendering of a `resets_at` epoch */
+  /** rate limit: used percentage, reset time, or both */
+  rateShow?: RateShow
+  /** rate limit: how `resets_at` reads */
   timeStyle?: TimeStyle
+  /** rate limit: drop the leading "5h"/"7d" window label */
+  hideLabel?: boolean
   /** hide the segment entirely when the underlying value is empty/false */
   hideWhenEmpty?: boolean
 }
