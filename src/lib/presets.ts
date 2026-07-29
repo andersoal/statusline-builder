@@ -9,6 +9,11 @@ export function makeSegment(
   overrides: Partial<Segment> = {},
 ): Segment {
   const def = DEFS_BY_KIND[kind]
+  // `options` layers onto the defaults rather than replacing them. Replacing
+  // left keys undefined that the share-link encoder then read as "unchanged",
+  // so a round-trip handed them back at their default — a segment configured
+  // for a bare percentage came back with a bar.
+  const { options, ...rest } = overrides
   return {
     id: newId(),
     kind,
@@ -16,8 +21,8 @@ export function makeSegment(
     suffix: '',
     fg: def.fg,
     bg: def.bg,
-    options: { ...(def.defaults ?? {}) } as SegmentOptions,
-    ...overrides,
+    ...rest,
+    options: { ...(def.defaults ?? {}), ...(options ?? {}) } as SegmentOptions,
   }
 }
 
@@ -64,7 +69,7 @@ export const PRESETS: Preset[] = [
         seg('cwd', { icon: '📁' }),
         seg('git_branch', { icon: '🌿' }),
         seg('git_status'),
-        seg('context', { icon: '🧠', options: { showPct: true } }),
+        seg('context', { icon: '🧠', options: { showBar: false, showPct: true } }),
       ],
     }),
   },
@@ -80,7 +85,11 @@ export const PRESETS: Preset[] = [
         seg('model', { fg: '#16181d', bg: '#d97757' }),
         seg('cwd', { fg: '#16181d', bg: '#61afef' }),
         seg('git_branch', { fg: '#16181d', bg: '#98c379', icon: '' }),
-        seg('context', { fg: '#16181d', bg: '#56b6c2', options: { showPct: true } }),
+        seg('context', {
+          fg: '#16181d',
+          bg: '#56b6c2',
+          options: { showBar: false, showPct: true },
+        }),
         seg('cost', { fg: '#16181d', bg: '#e5c07b' }),
       ],
     }),
@@ -148,6 +157,14 @@ export const PRESETS: Preset[] = [
 export const defaultConfig = (): Config => PRESETS[1].build()
 
 // ── share links ──────────────────────────────────────────────────────
+/**
+ * Where a shared config can be opened. Deliberately the deployed site rather
+ * than `window.location`: this URL is written into generated scripts, which
+ * outlive the session and get read on other machines, so a localhost origin
+ * would bake in a dead link.
+ */
+export const BUILDER_URL = 'https://yh-seo.github.io/statusline-builder/'
+
 // The config travels in a URL, so it is stored as a diff against the
 // defaults rather than in full: only values a user actually changed are
 // written out. A five-segment config lands around 180 characters instead
@@ -181,9 +198,12 @@ const packSegment = (s: Segment): PackedSegment => {
   if (s.fg !== def.fg) p.f = s.fg
   if (s.bg !== def.bg) p.b = s.bg
 
+  // Sorted so that two identical configurations always encode to the same
+  // string, whatever order their options happened to be written in.
   const defaults = (def.defaults ?? {}) as Record<string, unknown>
   const opts: Record<string, unknown> = {}
-  for (const [key, value] of Object.entries(s.options)) {
+  for (const key of Object.keys(s.options).sort()) {
+    const value = (s.options as Record<string, unknown>)[key]
     if (value !== undefined && value !== defaults[key]) opts[key] = value
   }
   if (Object.keys(opts).length) p.o = opts as SegmentOptions
