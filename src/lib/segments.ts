@@ -1,7 +1,7 @@
-import type { PreviewEnv, SegmentKind, SegmentOptions, StatusLineInput } from './types'
+import type { BarStyle, PreviewEnv, SegmentKind, SegmentOptions, StatusLineInput } from './types'
 
 export type HelperName = 'tilde' | 'short' | 'dur' | 'bar' | 'kilo' | 'until' | 'clockat'
-export type OptionKey = 'pathStyle' | 'decimals' | 'value' | 'width' | 'rateLimit'
+export type OptionKey = 'pathStyle' | 'decimals' | 'value' | 'width' | 'barStyle' | 'rateLimit'
 
 export type SegmentGroup =
   | 'Model & Session'
@@ -132,7 +132,8 @@ export const rateLimitText = (
   const clock = o.timeStyle === 'clock'
   const prefix = o.hideLabel ? '' : `${label} `
   // The bar tracks the percentage even when the text shows only the reset.
-  const bar = o.showBar && pct !== undefined ? `${progressBar(pct, o.width ?? 10)} ` : ''
+  const bar =
+    o.showBar && pct !== undefined ? `${progressBar(pct, o.width ?? 10, o.barStyle)} ` : ''
 
   if (show === 'reset') {
     if (!resetsAt) return null
@@ -162,7 +163,7 @@ export const rateLimitBash = (
   const prefix = o.hideLabel ? '' : `${label} `
   const reset = clock ? `$(sl_clockat "$${resetVar}")` : `$(sl_until "$${resetVar}")`
   const percent = `$(printf '%.0f%%' "$${pctVar}")`
-  const bar = o.showBar ? `$(sl_bar "$${pctVar}" ${o.width ?? 10}) ` : ''
+  const bar = o.showBar ? `${barBash(pctVar, o)} ` : ''
 
   if (show === 'reset') {
     const connector = o.hideLabel ? '' : `${prefix}%BAR%${clock ? 'at' : 'in'} `
@@ -190,9 +191,32 @@ if [ -n "$${pctVar}" ]; then
 fi`
 }
 
-export const progressBar = (pct: number, width: number) => {
+/**
+ * Every style is a plain fill/empty glyph pair, so one code path draws them
+ * all. None need a Nerd Font; `ascii` needs no Unicode at all, for terminals
+ * or fonts that mangle box drawing.
+ */
+export const BAR_STYLES: { id: BarStyle; label: string; fill: string; empty: string }[] = [
+  { id: 'shaded', label: 'Shaded', fill: '▓', empty: '░' },
+  { id: 'solid', label: 'Solid', fill: '█', empty: '░' },
+  { id: 'dots', label: 'Dots', fill: '●', empty: '○' },
+  { id: 'line', label: 'Line', fill: '━', empty: '─' },
+  { id: 'ascii', label: 'ASCII', fill: '=', empty: '-' },
+]
+
+export const barGlyphs = (style: BarStyle | undefined) =>
+  BAR_STYLES.find((s) => s.id === style) ?? BAR_STYLES[0]
+
+/** `sl_bar <pct> <width> <fill> <empty>` — the glyphs travel as arguments. */
+export const barBash = (pctVar: string, o: SegmentOptions) => {
+  const { fill, empty } = barGlyphs(o.barStyle)
+  return `$(sl_bar "$${pctVar}" ${o.width ?? 10} "${fill}" "${empty}")`
+}
+
+export const progressBar = (pct: number, width: number, style?: BarStyle) => {
+  const { fill, empty } = barGlyphs(style)
   const filled = Math.min(width, Math.max(0, Math.floor(((pct || 0) * width) / 100)))
-  return '▓'.repeat(filled) + '░'.repeat(width - filled)
+  return fill.repeat(filled) + empty.repeat(width - filled)
 }
 
 const C = {
@@ -478,12 +502,13 @@ fi`,
     icon: '',
     fg: C.cyan,
     bg: C.cyan,
-    defaults: { width: 10 },
-    opts: ['width'],
+    defaults: { width: 10, barStyle: 'shaded' },
+    opts: ['width', 'barStyle'],
     helpers: ['bar'],
     vars: { SL_CTX_PCT: '.context_window.used_percentage // 0' },
-    expr: (o) => `$(sl_bar "\${SL_CTX_PCT}" ${o.width ?? 10})`,
-    preview: (d, _e, o) => progressBar(d.context_window.used_percentage ?? 0, o.width ?? 10),
+    expr: (o) => barBash('{SL_CTX_PCT}', o),
+    preview: (d, _e, o) =>
+      progressBar(d.context_window.used_percentage ?? 0, o.width ?? 10, o.barStyle),
   },
   {
     kind: 'context_pct',

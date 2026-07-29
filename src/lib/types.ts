@@ -43,6 +43,8 @@ export type PathStyle = 'basename' | 'tilde' | 'short' | 'full'
 export type TimeStyle = 'countdown' | 'clock'
 /** Which halves of a rate-limit window a segment renders. */
 export type RateShow = 'percent' | 'reset' | 'both'
+/** The glyph pair a progress bar is drawn with. */
+export type BarStyle = 'shaded' | 'solid' | 'dots' | 'line' | 'ascii'
 
 export interface SegmentOptions {
   pathStyle?: PathStyle
@@ -50,8 +52,10 @@ export interface SegmentOptions {
   decimals?: number
   /** static text, custom shell command */
   value?: string
-  /** context bar width */
+  /** bar width, in characters */
   width?: number
+  /** which glyph pair the bar is drawn with */
+  barStyle?: BarStyle
   /** rate limit: used percentage, reset time, or both */
   rateShow?: RateShow
   /** rate limit: draw a usage bar ahead of the text */

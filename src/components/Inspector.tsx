@@ -1,5 +1,6 @@
-import { DEFS_BY_KIND, progressBar } from '../lib/segments'
+import { BAR_STYLES, DEFS_BY_KIND, progressBar } from '../lib/segments'
 import type {
+  BarStyle,
   Config,
   PathStyle,
   RateShow,
@@ -46,6 +47,42 @@ function SwatchRow({ value, onChange }: { value: string; onChange: (v: string) =
   )
 }
 
+function BarStylePicker({
+  value,
+  width,
+  onChange,
+}: {
+  value: BarStyle | undefined
+  width: number
+  onChange: (v: BarStyle) => void
+}) {
+  const sample = Math.min(width, 8)
+  return (
+    <Field label="Bar style" hint="All five render without a Nerd Font. ASCII avoids Unicode entirely.">
+      <div className="flex flex-col gap-1">
+        {BAR_STYLES.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            onClick={() => onChange(s.id)}
+            className={cx(
+              'flex items-center gap-2.5 rounded-lg border px-2.5 h-8 transition-colors',
+              (value ?? 'shaded') === s.id
+                ? 'border-brand bg-ink-850 text-ink-50'
+                : 'border-ink-700 text-ink-400 hover:text-ink-50 hover:border-ink-600',
+            )}
+          >
+            <span className="font-mono text-[13px] leading-none tracking-tight">
+              {progressBar(38, sample, s.id)}
+            </span>
+            <span className="text-xs">{s.label}</span>
+          </button>
+        ))}
+      </div>
+    </Field>
+  )
+}
+
 function RateLimitOptions({
   label,
   options,
@@ -59,7 +96,9 @@ function RateLimitOptions({
   const clock = options.timeStyle === 'clock'
   const prefix = options.hideLabel ? '' : `${label} `
   const reset = clock ? 'resets 18:30' : '2h 14m left'
-  const bar = options.showBar ? `${progressBar(24, options.width ?? 10)} ` : ''
+  const bar = options.showBar
+    ? `${progressBar(24, options.width ?? 10, options.barStyle)} `
+    : ''
 
   return (
     <>
@@ -94,16 +133,23 @@ function RateLimitOptions({
       />
 
       {options.showBar && (
-        <Field label={`Bar width — ${options.width ?? 10} characters`}>
-          <input
-            type="range"
-            min={4}
-            max={24}
-            value={options.width ?? 10}
-            onChange={(e) => setOpt({ width: Number(e.target.value) })}
-            className="w-full accent-[#d97757]"
+        <>
+          <Field label={`Bar width — ${options.width ?? 10} characters`}>
+            <input
+              type="range"
+              min={4}
+              max={24}
+              value={options.width ?? 10}
+              onChange={(e) => setOpt({ width: Number(e.target.value) })}
+              className="w-full accent-[#d97757]"
+            />
+          </Field>
+          <BarStylePicker
+            value={options.barStyle}
+            width={options.width ?? 10}
+            onChange={(barStyle) => setOpt({ barStyle })}
           />
-        </Field>
+        </>
       )}
 
       {show !== 'percent' && (
@@ -292,6 +338,14 @@ function SegmentInspector({
               className="w-full accent-[#d97757]"
             />
           </Field>
+        )}
+
+        {def.opts?.includes('barStyle') && (
+          <BarStylePicker
+            value={segment.options.barStyle}
+            width={segment.options.width ?? 10}
+            onChange={(barStyle) => setOpt({ barStyle })}
+          />
         )}
 
         {def.opts?.includes('value') && (

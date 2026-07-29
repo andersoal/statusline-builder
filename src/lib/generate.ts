@@ -52,13 +52,13 @@ const HELPERS: Record<HelperName, string> = {
 }`,
   bar: `sl_bar() {
   pct=\${1:-0}; pct=\${pct%%.*}; [ -z "$pct" ] && pct=0
-  width=\${2:-10}
+  width=\${2:-10}; bf=\${3:-▓}; be=\${4:-░}
   filled=$(( pct * width / 100 ))
   [ "$filled" -gt "$width" ] && filled=$width
   [ "$filled" -lt 0 ] && filled=0
   out=""
-  i=0; while [ "$i" -lt "$filled" ]; do out="\${out}▓"; i=$((i + 1)); done
-  while [ "$i" -lt "$width" ]; do out="\${out}░"; i=$((i + 1)); done
+  i=0; while [ "$i" -lt "$filled" ]; do out="\${out}\${bf}"; i=$((i + 1)); done
+  while [ "$i" -lt "$width" ]; do out="\${out}\${be}"; i=$((i + 1)); done
   printf '%s' "$out"
 }`,
   kilo: `sl_kilo() {
