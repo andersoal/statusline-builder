@@ -23,10 +23,16 @@ function adaptToSeparator(cfg: Config, next: Config['separator']): Segment[] {
   return cfg.segments.map((s) => (s.fg === POWERLINE_TEXT ? { ...s, fg: s.bg } : s))
 }
 
+const CONFIG_PARAM = 'c'
+
 function loadInitialConfig(): Config {
+  // ?c= is the current form. #c= is still read so links shared before the
+  // switch keep working.
+  const param = new URLSearchParams(window.location.search).get(CONFIG_PARAM)
   const hash = window.location.hash.replace(/^#c=/, '')
-  if (hash) {
-    const shared = decodeConfig(hash)
+  for (const candidate of [param, hash]) {
+    if (!candidate) continue
+    const shared = decodeConfig(candidate)
     if (shared) return shared
   }
   try {
@@ -48,18 +54,30 @@ export default function App() {
   const [presetsOpen, setPresetsOpen] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
 
+  const encoded = useMemo(() => encodeConfig(cfg), [cfg])
+
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, encodeConfig(cfg))
+      localStorage.setItem(STORAGE_KEY, encoded)
     } catch {
       /* storage unavailable — the URL still carries the config */
     }
-  }, [cfg])
+  }, [encoded])
 
   const shareUrl = useMemo(
-    () => `${window.location.origin}${window.location.pathname}#c=${encodeConfig(cfg)}`,
-    [cfg],
+    () => `${window.location.origin}${window.location.pathname}?${CONFIG_PARAM}=${encoded}`,
+    [encoded],
   )
+
+  // Keep the address bar shareable without spamming history: copying the URL
+  // straight out of the browser has to produce the same link as the button.
+  useEffect(() => {
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}?${CONFIG_PARAM}=${encoded}`,
+    )
+  }, [encoded])
 
   const patchConfig = useCallback((patch: Partial<Config>) => {
     setCfg((prev) =>

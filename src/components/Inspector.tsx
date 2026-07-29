@@ -1,5 +1,12 @@
 import { DEFS_BY_KIND } from '../lib/segments'
-import type { Config, PathStyle, Segment, SeparatorStyle, JsonParser } from '../lib/types'
+import type {
+  Config,
+  PathStyle,
+  Segment,
+  SeparatorStyle,
+  JsonParser,
+  TimeStyle,
+} from '../lib/types'
 import { Button, ColorInput, Field, Panel, Select, TextInput, Toggle, cx } from './ui'
 
 const SWATCHES = [
@@ -8,9 +15,11 @@ const SWATCHES = [
   '#eef1f6', '#c3c9d4', '#7c8494', '#414857',
 ]
 
+// Deliberately no Nerd Font glyphs: they render as empty boxes unless the
+// viewer has a patched font, which made most of the old picker unusable.
+// These 15 are plain Unicode and emoji that any terminal font covers.
 const ICONS = [
-  '', '✳', '📁', '🌿', '💰', '⏱', '🧠', '📝', '🔀', '⚡', '🚀', '🔥',
-  '', '', '', '', '', '', '', '', '❯', '·',
+  '✳', '🤖', '📁', '🌿', '💰', '⏱', '🧠', '📝', '🔀', '⚡', '🔥', '⚠', '✓', '❯', '●',
 ]
 
 function SwatchRow({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -90,12 +99,28 @@ function SegmentInspector({
   return (
     <Panel title={def.label} subtitle={def.desc}>
       <div className="p-4 flex flex-col gap-4">
-        <Field label="Icon or prefix" hint="Leave empty for text only. Nerd Font glyphs need one installed.">
+        <Field
+          label="Icon or prefix"
+          hint="Rendered before the value, separated by a space. Any text works, not just these."
+        >
           <TextInput value={segment.icon} onChange={(icon) => set({ icon })} mono />
           <div className="flex flex-wrap gap-1 mt-1.5">
-            {ICONS.map((ic, i) => (
+            <button
+              type="button"
+              onClick={() => set({ icon: '' })}
+              title="No icon"
+              className={cx(
+                'h-7 min-w-7 px-1 rounded font-mono text-sm border transition-colors',
+                segment.icon === ''
+                  ? 'border-brand text-ink-50'
+                  : 'border-ink-700 text-ink-400 hover:text-ink-50 hover:border-ink-600',
+              )}
+            >
+              ∅
+            </button>
+            {ICONS.map((ic) => (
               <button
-                key={`${ic}-${i}`}
+                key={ic}
                 type="button"
                 onClick={() => set({ icon: ic })}
                 className={cx(
@@ -105,10 +130,22 @@ function SegmentInspector({
                     : 'border-ink-700 text-ink-400 hover:text-ink-50 hover:border-ink-600',
                 )}
               >
-                {ic || '∅'}
+                {ic}
               </button>
             ))}
           </div>
+        </Field>
+
+        <Field
+          label="Suffix"
+          hint="Appended straight after the value, with no space — units, a trailing glyph."
+        >
+          <TextInput
+            value={segment.suffix}
+            onChange={(suffix) => set({ suffix })}
+            placeholder="e.g. % or  ago"
+            mono
+          />
         </Field>
 
         <div>
@@ -137,6 +174,22 @@ function SegmentInspector({
                 { value: 'short', label: 'Shortened — ~/w/a/web-app' },
                 { value: 'tilde', label: 'Home-relative — ~/work/acme/web-app' },
                 { value: 'full', label: 'Full path' },
+              ]}
+            />
+          </Field>
+        )}
+
+        {def.opts?.includes('timeStyle') && (
+          <Field
+            label="Reset display"
+            hint="A countdown needs a refresh interval below to stay accurate."
+          >
+            <Select<TimeStyle>
+              value={segment.options.timeStyle ?? 'countdown'}
+              onChange={(timeStyle) => setOpt({ timeStyle })}
+              options={[
+                { value: 'countdown', label: 'Time remaining — 5h in 2h 14m' },
+                { value: 'clock', label: 'Clock time — 5h at 18:30' },
               ]}
             />
           </Field>

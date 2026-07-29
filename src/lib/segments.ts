@@ -1,7 +1,7 @@
 import type { PreviewEnv, SegmentKind, SegmentOptions, StatusLineInput } from './types'
 
-export type HelperName = 'tilde' | 'short' | 'dur' | 'bar' | 'kilo'
-export type OptionKey = 'pathStyle' | 'decimals' | 'value' | 'width'
+export type HelperName = 'tilde' | 'short' | 'dur' | 'bar' | 'kilo' | 'until' | 'clockat'
+export type OptionKey = 'pathStyle' | 'decimals' | 'value' | 'width' | 'timeStyle'
 
 export type SegmentGroup =
   | 'Model & Session'
@@ -92,6 +92,21 @@ export const kilo = (n: number) => {
   if (n >= 1000) return `${(n / 1000).toFixed(1)}k`
   return String(Math.round(n || 0))
 }
+
+/** Time from now until an epoch, e.g. "2h 14m". Never counts below zero. */
+export const humanUntil = (epoch: number, now: number) => {
+  const d = Math.max(0, (epoch || 0) - now)
+  if (d < 3600) return `${Math.floor(d / 60)}m`
+  return `${Math.floor(d / 3600)}h ${Math.floor((d % 3600) / 60)}m`
+}
+
+/** Local wall-clock time of an epoch, matching what `date` prints in the shell. */
+export const clockAt = (epoch: number) =>
+  new Date((epoch || 0) * 1000).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  })
 
 export const progressBar = (pct: number, width: number) => {
   const filled = Math.min(width, Math.max(0, Math.floor(((pct || 0) * width) / 100)))
@@ -450,6 +465,52 @@ fi`,
       d.rate_limits?.seven_day
         ? `7d ${Math.round(d.rate_limits.seven_day.used_percentage)}%`
         : null,
+  },
+  {
+    kind: 'rate_limit_5h_reset',
+    label: '5h limit reset',
+    group: 'Context & Limits',
+    desc: 'When the 5-hour window rolls over — time remaining, or the clock time.',
+    icon: '',
+    fg: C.yellow,
+    bg: C.yellow,
+    optionalField: true,
+    defaults: { timeStyle: 'countdown' },
+    opts: ['timeStyle'],
+    helpers: ['until', 'clockat'],
+    vars: { SL_RL_5H_RESET: '.rate_limits.five_hour.resets_at // ""' },
+    pre: (o) => `v=""
+[ -n "$SL_RL_5H_RESET" ] && v="${
+      o.timeStyle === 'clock' ? '5h at $(sl_clockat' : '5h in $(sl_until'
+    } "$SL_RL_5H_RESET")"`,
+    preview: (d, env, o) => {
+      const at = d.rate_limits?.five_hour?.resets_at
+      if (!at) return null
+      return o.timeStyle === 'clock' ? `5h at ${clockAt(at)}` : `5h in ${humanUntil(at, env.now)}`
+    },
+  },
+  {
+    kind: 'rate_limit_7d_reset',
+    label: '7d limit reset',
+    group: 'Context & Limits',
+    desc: 'When the 7-day window rolls over — time remaining, or the clock time.',
+    icon: '',
+    fg: C.yellow,
+    bg: C.yellow,
+    optionalField: true,
+    defaults: { timeStyle: 'countdown' },
+    opts: ['timeStyle'],
+    helpers: ['until', 'clockat'],
+    vars: { SL_RL_7D_RESET: '.rate_limits.seven_day.resets_at // ""' },
+    pre: (o) => `v=""
+[ -n "$SL_RL_7D_RESET" ] && v="${
+      o.timeStyle === 'clock' ? '7d at $(sl_clockat' : '7d in $(sl_until'
+    } "$SL_RL_7D_RESET")"`,
+    preview: (d, env, o) => {
+      const at = d.rate_limits?.seven_day?.resets_at
+      if (!at) return null
+      return o.timeStyle === 'clock' ? `7d at ${clockAt(at)}` : `7d in ${humanUntil(at, env.now)}`
+    },
   },
 
   // ── Cost & Activity ───────────────────────────────────────────────

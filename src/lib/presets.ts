@@ -13,6 +13,7 @@ export function makeSegment(
     id: newId(),
     kind,
     icon: def.icon,
+    suffix: '',
     fg: def.fg,
     bg: def.bg,
     options: { ...(def.defaults ?? {}) } as SegmentOptions,
@@ -147,6 +148,10 @@ export const PRESETS: Preset[] = [
 export const defaultConfig = (): Config => PRESETS[1].build()
 
 // ── share links ──────────────────────────────────────────────────────
+// The config travels in a URL, so it is stored as a diff against the
+// defaults rather than in full: only values a user actually changed are
+// written out. A five-segment config lands around 180 characters instead
+// of roughly 1,400, which keeps shared links pasteable in chat.
 const toB64 = (s: string) =>
   btoa(String.fromCharCode(...new TextEncoder().encode(s)))
     .replace(/\+/g, '-')
@@ -159,14 +164,73 @@ const fromB64 = (s: string) => {
   return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)))
 }
 
-export const encodeConfig = (cfg: Config) => toB64(JSON.stringify(cfg))
+type PackedSegment = {
+  k: SegmentKind
+  i?: string
+  x?: string
+  f?: string
+  b?: string
+  o?: SegmentOptions
+}
+
+const packSegment = (s: Segment): PackedSegment => {
+  const def = DEFS_BY_KIND[s.kind]
+  const p: PackedSegment = { k: s.kind }
+  if (s.icon !== def.icon) p.i = s.icon
+  if (s.suffix) p.x = s.suffix
+  if (s.fg !== def.fg) p.f = s.fg
+  if (s.bg !== def.bg) p.b = s.bg
+
+  const defaults = (def.defaults ?? {}) as Record<string, unknown>
+  const opts: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(s.options)) {
+    if (value !== undefined && value !== defaults[key]) opts[key] = value
+  }
+  if (Object.keys(opts).length) p.o = opts as SegmentOptions
+  return p
+}
+
+const unpackSegment = (p: PackedSegment): Segment | null => {
+  if (!DEFS_BY_KIND[p.k]) return null
+  const s = makeSegment(p.k)
+  if (p.i !== undefined) s.icon = p.i
+  if (p.x !== undefined) s.suffix = p.x
+  if (p.f !== undefined) s.fg = p.f
+  if (p.b !== undefined) s.bg = p.b
+  if (p.o) s.options = { ...s.options, ...p.o }
+  return s
+}
+
+export const encodeConfig = (cfg: Config): string => {
+  const packed: Record<string, unknown> = {}
+  for (const key of Object.keys(base) as (keyof typeof base)[]) {
+    if (cfg[key] !== base[key]) packed[key] = cfg[key]
+  }
+  packed.s = cfg.segments.map(packSegment)
+  return toB64(JSON.stringify(packed))
+}
 
 export const decodeConfig = (s: string): Config | null => {
   try {
-    const parsed = JSON.parse(fromB64(s)) as Config
-    if (!Array.isArray(parsed.segments)) return null
-    parsed.segments = parsed.segments.filter((x) => DEFS_BY_KIND[x.kind])
-    return { ...base, ...parsed }
+    const parsed = JSON.parse(fromB64(s))
+
+    // Links shared before the packed format carried the whole Config verbatim.
+    if (Array.isArray(parsed.segments)) {
+      const segments = (parsed.segments as Segment[])
+        .filter((x) => DEFS_BY_KIND[x.kind])
+        .map((x) => ({ ...makeSegment(x.kind), ...x, suffix: x.suffix ?? '' }))
+      return { ...base, ...parsed, segments }
+    }
+
+    if (!Array.isArray(parsed.s)) return null
+    const { s: packedSegments, ...rest } = parsed
+    return {
+      ...base,
+      ...rest,
+      segments: (packedSegments as PackedSegment[])
+        .map(unpackSegment)
+        .filter((x): x is Segment => x !== null),
+    }
   } catch {
     return null
   }

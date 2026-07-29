@@ -27,7 +27,8 @@ export function renderLines(
     const def = DEFS_BY_KIND[s.kind]
     const value = def.preview(data, env, s.options)
     if (!value && s.options.hideWhenEmpty !== false) continue
-    const text = s.icon ? `${s.icon} ${value ?? ''}` : (value ?? '')
+    const text =
+      (s.icon ? `${s.icon} ` : '') + (value ?? '') + (s.suffix ?? '')
     lines[lines.length - 1].push({ id: s.id, text, fg: s.fg, bg: s.bg })
   }
   return lines

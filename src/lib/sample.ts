@@ -8,6 +8,12 @@ export interface Scenario {
   env: PreviewEnv
 }
 
+/**
+ * A fixed "now" so countdown segments render the same on every machine.
+ * The rate-limit resets below are offsets from it.
+ */
+const SAMPLE_NOW = 1_785_500_000
+
 const baseEnv: PreviewEnv = {
   gitBranch: 'feat/status-line',
   gitStaged: 2,
@@ -17,6 +23,7 @@ const baseEnv: PreviewEnv = {
   home: '/Users/kevin',
   clock: '14:32',
   commandOutput: 'v24.12.0',
+  now: SAMPLE_NOW,
 }
 
 const baseData: StatusLineInput = {
@@ -58,8 +65,8 @@ const baseData: StatusLineInput = {
   effort: { level: 'high' },
   thinking: { enabled: true },
   rate_limits: {
-    five_hour: { used_percentage: 23.5, resets_at: 1_738_425_600 },
-    seven_day: { used_percentage: 41.2, resets_at: 1_738_857_600 },
+    five_hour: { used_percentage: 23.5, resets_at: SAMPLE_NOW + 8040 },
+    seven_day: { used_percentage: 41.2, resets_at: SAMPLE_NOW + 219_600 },
   },
   vim: { mode: 'NORMAL' },
   pr: { number: 1234, url: 'https://github.com/acme/web-app/pull/1234', review_state: 'pending' },

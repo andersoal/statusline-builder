@@ -10,9 +10,15 @@ Claude Code pipes a JSON blob into your status line command on every update and 
 
 This builder handles all three:
 
-- **The full payload.** Every documented field is available as a segment — model, cwd, git, context window usage, rate limits, cost, PR state, worktree, effort, vim mode.
+- **The full payload.** Every documented field is available as a segment — model, cwd, git, context window usage, rate limits and their reset times, cost, PR state, worktree, effort, vim mode.
 - **Optional fields are visible.** Four sample payloads (mid-session, fresh session, worktree + agent, no git) show which segments quietly disappear when a field is absent, so you find out here rather than in your terminal.
 - **The preview is the output.** Colours are emitted as 24-bit ANSI, so what the browser draws is what the terminal draws.
+
+Each segment takes an icon, a suffix, colours, and per-kind formatting. A `Line break` segment splits the status line into rows, each with its own separators.
+
+## Sharing
+
+The config lives in the URL as `?c=…`, updated as you edit, so copying the address bar shares exactly what you see. It is stored as a diff against the defaults rather than in full — a five-segment config is about 210 characters of URL instead of 1,400, which keeps links pasteable in chat.
 
 ## Generated script
 

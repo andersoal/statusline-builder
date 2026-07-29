@@ -68,7 +68,21 @@ const HELPERS: Record<HelperName, string> = {
     else printf "%d", n
   }'
 }`,
+  until: `sl_until() {
+  d=$(( \${1:-0} - $(date +%s) ))
+  [ "$d" -lt 0 ] && d=0
+  if [ "$d" -lt 3600 ]; then printf '%dm' $((d / 60))
+  else printf '%dh %dm' $((d / 3600)) $(((d % 3600) / 60)); fi
+}`,
+  // BSD date takes -r <epoch>; GNU date reads -r as a reference file and fails,
+  // so it falls through to the -d @<epoch> form.
+  clockat: `sl_clockat() {
+  date -r "\${1:-0}" +'%H:%M' 2>/dev/null || date -d "@\${1:-0}" +'%H:%M' 2>/dev/null
+}`,
 }
+
+/** Make arbitrary user text safe inside a bash double-quoted string. */
+const bashEscape = (s: string) => s.replace(/(["$`\\])/g, '\\$1')
 
 const separatorText = (cfg: Config) => {
   switch (cfg.separator) {
@@ -280,7 +294,8 @@ export function generateScript(cfg: Config): string {
       L.push(`# ${def.label}`)
       if (def.pre) L.push(def.pre(s.options))
       else L.push(`v="${def.expr!(s.options)}"`)
-      const label = s.icon ? `${s.icon} $v` : '$v'
+      const label =
+        (s.icon ? `${bashEscape(s.icon)} ` : '') + '$v' + bashEscape(s.suffix ?? '')
       const add = `sl_add "${label}" "${ansiTriple(s.fg)}" "${ansiTriple(s.bg)}"`
       L.push(s.options.hideWhenEmpty === false ? add : `[ -n "$v" ] && ${add}`)
     }

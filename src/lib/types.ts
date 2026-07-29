@@ -25,6 +25,8 @@ export type SegmentKind =
   | 'context_tokens'
   | 'rate_limit_5h'
   | 'rate_limit_7d'
+  | 'rate_limit_5h_reset'
+  | 'rate_limit_7d_reset'
   // cost & activity
   | 'cost'
   | 'lines_changed'
@@ -39,6 +41,8 @@ export type SegmentKind =
   | 'line_break'
 
 export type PathStyle = 'basename' | 'tilde' | 'short' | 'full'
+/** How an epoch timestamp reads: time remaining, or wall-clock time of day. */
+export type TimeStyle = 'countdown' | 'clock'
 
 export interface SegmentOptions {
   pathStyle?: PathStyle
@@ -48,6 +52,8 @@ export interface SegmentOptions {
   value?: string
   /** context bar width */
   width?: number
+  /** rendering of a `resets_at` epoch */
+  timeStyle?: TimeStyle
   /** hide the segment entirely when the underlying value is empty/false */
   hideWhenEmpty?: boolean
 }
@@ -56,6 +62,8 @@ export interface Segment {
   id: string
   kind: SegmentKind
   icon: string
+  /** Appended straight after the value — units, a separator, a trailing glyph. */
+  suffix: string
   fg: string
   bg: string
   options: SegmentOptions
@@ -144,4 +152,6 @@ export interface PreviewEnv {
   home: string
   clock: string
   commandOutput: string
+  /** Fixed "current time" (epoch seconds) so countdowns render deterministically. */
+  now: number
 }
