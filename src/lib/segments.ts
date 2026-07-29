@@ -8,6 +8,7 @@ export type SegmentGroup =
   | 'Directory & Git'
   | 'Context & Limits'
   | 'Cost & Activity'
+  | 'Layout'
   | 'Custom'
 
 export interface SegmentDef {
@@ -33,7 +34,11 @@ export interface SegmentDef {
   preview: (d: StatusLineInput, env: PreviewEnv, o: SegmentOptions) => string | null
   /** Only shown when the payload actually carries it (optional schema fields). */
   optionalField?: boolean
+  /** Structural marker, not a value: starts a new row instead of rendering text. */
+  isBreak?: boolean
 }
+
+export const isLineBreak = (kind: SegmentKind) => kind === 'line_break'
 
 const shortenPath = (p: string, home: string) => {
   const t = p.startsWith(home) ? '~' + p.slice(home.length) : p
@@ -504,6 +509,19 @@ fi`,
     preview: (d) => humanDuration(d.cost.total_api_duration_ms),
   },
 
+  // ── Layout ────────────────────────────────────────────────────────
+  {
+    kind: 'line_break',
+    label: 'Line break',
+    group: 'Layout',
+    desc: 'Starts a new row. Claude Code prints each line of output separately, with its own separators.',
+    icon: '',
+    fg: C.gray,
+    bg: C.gray,
+    isBreak: true,
+    preview: () => null,
+  },
+
   // ── Custom ────────────────────────────────────────────────────────
   {
     kind: 'clock',
@@ -572,5 +590,6 @@ export const GROUPS: SegmentGroup[] = [
   'Directory & Git',
   'Context & Limits',
   'Cost & Activity',
+  'Layout',
   'Custom',
 ]

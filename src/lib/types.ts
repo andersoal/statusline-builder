@@ -35,6 +35,8 @@ export type SegmentKind =
   | 'user_host'
   | 'text'
   | 'command'
+  // layout
+  | 'line_break'
 
 export type PathStyle = 'basename' | 'tilde' | 'short' | 'full'
 

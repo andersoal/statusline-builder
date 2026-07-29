@@ -1,4 +1,4 @@
-import { DEFS_BY_KIND, segmentHelpers, type HelperName } from './segments'
+import { DEFS_BY_KIND, isLineBreak, segmentHelpers, type HelperName } from './segments'
 import type { Config, Segment } from './types'
 
 export const hexToRgb = (hex: string): [number, number, number] => {
@@ -209,47 +209,17 @@ export function generateScript(cfg: Config): string {
     L.push('')
   }
 
-  // ── segments ───────────────────────────────────────────────────────
-  L.push('# ── segments ──────────────────────────────────────────────────────────')
-  L.push('SL_TXT=(); SL_FG=(); SL_BG=()')
-  L.push('sl_add() {')
-  L.push('  SL_TXT[${#SL_TXT[@]}]="$1"; SL_FG[${#SL_FG[@]}]="$2"; SL_BG[${#SL_BG[@]}]="$3"')
-  L.push('}')
-  L.push('')
-
-  for (const s of segs) {
-    const def = DEFS_BY_KIND[s.kind]
-    L.push(`# ${def.label}`)
-    if (def.pre) L.push(def.pre(s.options))
-    else L.push(`v="${def.expr!(s.options)}"`)
-    const label = s.icon ? `${s.icon} $v` : '$v'
-    const add = `sl_add "${label}" "${ansiTriple(s.fg)}" "${ansiTriple(s.bg)}"`
-    L.push(s.options.hideWhenEmpty === false ? add : `[ -n "$v" ] && ${add}`)
-    L.push('')
-  }
-
-  // ── render ─────────────────────────────────────────────────────────
+  // ── render setup ───────────────────────────────────────────────────
+  // Defined once, called once per line: a `line_break` segment splits the
+  // config into independent rows, each with its own separators and
+  // powerline chain. Claude Code prints each line of stdout as a
+  // separate row, so lines that end up empty (all their segments hidden)
+  // are dropped rather than printed as blank rows.
   L.push('# ── render ────────────────────────────────────────────────────────────')
   L.push("E=$'\\033'")
   L.push(cfg.bold ? 'B="${E}[1m"' : 'B=""')
-  L.push('out=""')
-  L.push('i=0; n=${#SL_TXT[@]}')
-
   if (cfg.separator === 'powerline') {
     L.push(`SEP="${POWERLINE_GLYPH}"`)
-    L.push('prev=""')
-    L.push('while [ "$i" -lt "$n" ]; do')
-    L.push('  bg="${SL_BG[$i]}"')
-    L.push('  if [ -n "$prev" ]; then')
-    L.push('    out="${out}${E}[38;2;${prev}m${E}[48;2;${bg}m${SEP}"')
-    L.push('  else')
-    L.push('    out="${out}${E}[48;2;${bg}m"')
-    L.push('  fi')
-    L.push('  out="${out}${E}[38;2;${SL_FG[$i]}m${B} ${SL_TXT[$i]} ${E}[0m${E}[48;2;${bg}m"')
-    L.push('  prev="$bg"')
-    L.push('  i=$((i + 1))')
-    L.push('done')
-    L.push('[ -n "$prev" ] && out="${out}${E}[0m${E}[38;2;${prev}m${SEP}${E}[0m"')
   } else {
     const sep = separatorText(cfg)
       .replace(/\\/g, '\\\\')
@@ -257,16 +227,77 @@ export function generateScript(cfg: Config): string {
       .replace(/\$/g, '\\$')
       .replace(/`/g, '\\`')
     L.push(`SEP="${E_color(cfg.separatorColor)}${sep}"`)
-    L.push('while [ "$i" -lt "$n" ]; do')
-    L.push('  [ "$i" -gt 0 ] && out="${out}${E}[0m${SEP}"')
-    L.push('  out="${out}${E}[0m${E}[38;2;${SL_FG[$i]}m${B}${SL_TXT[$i]}"')
-    L.push('  i=$((i + 1))')
-    L.push('done')
-    L.push('out="${out}${E}[0m"')
+  }
+  L.push('sl_add() {')
+  L.push('  SL_TXT[${#SL_TXT[@]}]="$1"; SL_FG[${#SL_FG[@]}]="$2"; SL_BG[${#SL_BG[@]}]="$3"')
+  L.push('}')
+  L.push('sl_render() {')
+  L.push('  n=${#SL_TXT[@]}')
+  L.push('  [ "$n" -eq 0 ] && return')
+  if (cfg.separator === 'powerline') {
+    L.push('  i=0; prev=""; out=""')
+    L.push('  while [ "$i" -lt "$n" ]; do')
+    L.push('    bg="${SL_BG[$i]}"')
+    L.push('    if [ -n "$prev" ]; then')
+    L.push('      out="${out}${E}[38;2;${prev}m${E}[48;2;${bg}m${SEP}"')
+    L.push('    else')
+    L.push('      out="${out}${E}[48;2;${bg}m"')
+    L.push('    fi')
+    L.push('    out="${out}${E}[38;2;${SL_FG[$i]}m${B} ${SL_TXT[$i]} ${E}[0m${E}[48;2;${bg}m"')
+    L.push('    prev="$bg"')
+    L.push('    i=$((i + 1))')
+    L.push('  done')
+    L.push('  out="${out}${E}[0m${E}[38;2;${prev}m${SEP}${E}[0m"')
+  } else {
+    L.push('  i=0; out=""')
+    L.push('  while [ "$i" -lt "$n" ]; do')
+    L.push('    [ "$i" -gt 0 ] && out="${out}${E}[0m${SEP}"')
+    L.push('    out="${out}${E}[0m${E}[38;2;${SL_FG[$i]}m${B}${SL_TXT[$i]}"')
+    L.push('    i=$((i + 1))')
+    L.push('  done')
+    L.push('  out="${out}${E}[0m"')
+  }
+  L.push("  printf '%s' \"$out\"")
+  L.push('}')
+  L.push('')
+
+  // ── lines ──────────────────────────────────────────────────────────
+  const lines: Segment[][] = [[]]
+  for (const s of segs) {
+    if (isLineBreak(s.kind)) lines.push([])
+    else lines[lines.length - 1].push(s)
   }
 
-  L.push('')
-  L.push(`printf '%s' "$out"`)
+  lines.forEach((lineSegs, li) => {
+    L.push(
+      lines.length > 1
+        ? `# ── line ${li + 1} of ${lines.length} ──────────────────────────────────────`
+        : '# ── segments ──────────────────────────────────────────────────────────',
+    )
+    L.push('SL_TXT=(); SL_FG=(); SL_BG=()')
+    for (const s of lineSegs) {
+      const def = DEFS_BY_KIND[s.kind]
+      L.push(`# ${def.label}`)
+      if (def.pre) L.push(def.pre(s.options))
+      else L.push(`v="${def.expr!(s.options)}"`)
+      const label = s.icon ? `${s.icon} $v` : '$v'
+      const add = `sl_add "${label}" "${ansiTriple(s.fg)}" "${ansiTriple(s.bg)}"`
+      L.push(s.options.hideWhenEmpty === false ? add : `[ -n "$v" ] && ${add}`)
+    }
+    L.push(`LINE_${li}="$(sl_render)"`)
+    L.push('')
+  })
+
+  // ── output ─────────────────────────────────────────────────────────
+  L.push('# ── output ────────────────────────────────────────────────────────────')
+  L.push('first=1')
+  L.push(`for LINE in ${lines.map((_, li) => `"$LINE_${li}"`).join(' ')}; do`)
+  L.push('  if [ -n "$LINE" ]; then')
+  L.push("    [ \"$first\" -eq 0 ] && printf '\\n'")
+  L.push("    printf '%s' \"$LINE\"")
+  L.push('    first=0')
+  L.push('  fi')
+  L.push('done')
   L.push('')
 
   return L.join('\n')

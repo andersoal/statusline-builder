@@ -1,32 +1,26 @@
 import { Fragment } from 'react'
-import { POWERLINE_GLYPH, renderParts, separatorText } from '../lib/render'
+import { POWERLINE_GLYPH, renderLines, type RenderedPart, separatorText } from '../lib/render'
 import { SCENARIOS } from '../lib/sample'
 import type { Config } from '../lib/types'
 import { cx } from './ui'
 
-export function StatusLine({
+function Row({
   cfg,
-  scenarioId,
-  onSelect,
+  parts,
   selectedId,
+  onSelect,
 }: {
   cfg: Config
-  scenarioId: string
-  onSelect?: (id: string) => void
+  parts: RenderedPart[]
   selectedId?: string | null
+  onSelect?: (id: string) => void
 }) {
-  const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0]
-  const parts = renderParts(cfg, scenario.data, scenario.env)
-
-  if (parts.length === 0)
-    return <span className="text-ink-600 italic">nothing to show for this payload</span>
-
   const ring = (id: string) =>
     selectedId === id ? 'outline outline-2 outline-offset-1 outline-brand/70 rounded-[3px]' : ''
 
   if (cfg.separator === 'powerline') {
     return (
-      <span className="whitespace-pre">
+      <div className="whitespace-pre">
         {parts.map((p, i) => (
           <Fragment key={p.id}>
             {i > 0 && (
@@ -40,13 +34,13 @@ export function StatusLine({
           </Fragment>
         ))}
         <span style={{ color: parts[parts.length - 1].bg }}>{POWERLINE_GLYPH}</span>
-      </span>
+      </div>
     )
   }
 
   const sep = separatorText(cfg)
   return (
-    <span className="whitespace-pre">
+    <div className="whitespace-pre">
       {parts.map((p, i) => (
         <Fragment key={p.id}>
           {i > 0 && <span style={{ color: cfg.separatorColor }}>{sep}</span>}
@@ -59,7 +53,33 @@ export function StatusLine({
           </span>
         </Fragment>
       ))}
-    </span>
+    </div>
+  )
+}
+
+export function StatusLine({
+  cfg,
+  scenarioId,
+  onSelect,
+  selectedId,
+}: {
+  cfg: Config
+  scenarioId: string
+  onSelect?: (id: string) => void
+  selectedId?: string | null
+}) {
+  const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0]
+  const lines = renderLines(cfg, scenario.data, scenario.env).filter((parts) => parts.length > 0)
+
+  if (lines.length === 0)
+    return <span className="text-ink-600 italic">nothing to show for this payload</span>
+
+  return (
+    <div className="flex flex-col gap-1">
+      {lines.map((parts, li) => (
+        <Row key={li} cfg={cfg} parts={parts} selectedId={selectedId} onSelect={onSelect} />
+      ))}
+    </div>
   )
 }
 

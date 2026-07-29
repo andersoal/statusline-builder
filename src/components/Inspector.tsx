@@ -76,6 +76,17 @@ function SegmentInspector({
     onChange({ ...segment, options: { ...segment.options, ...patch } })
   const powerline = cfg.separator === 'powerline'
 
+  if (def.isBreak) {
+    return (
+      <Panel title={def.label} subtitle={def.desc}>
+        <p className="px-4 py-4 text-sm text-ink-400">
+          Segments after this point render on the next row, with their own separators and
+          powerline chain. Drag it in the order list to move where the line splits.
+        </p>
+      </Panel>
+    )
+  }
+
   return (
     <Panel title={def.label} subtitle={def.desc}>
       <div className="p-4 flex flex-col gap-4">
