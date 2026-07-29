@@ -62,8 +62,6 @@ export interface SegmentOptions {
   showBar?: boolean
   /** rate limit: how `resets_at` reads */
   timeStyle?: TimeStyle
-  /** rate limit: drop the leading "5h"/"7d" window label */
-  hideLabel?: boolean
   /** hide the segment entirely when the underlying value is empty/false */
   hideWhenEmpty?: boolean
 }

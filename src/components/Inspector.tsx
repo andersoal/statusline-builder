@@ -94,7 +94,6 @@ function RateLimitOptions({
 }) {
   const show = options.rateShow ?? 'both'
   const clock = options.timeStyle === 'clock'
-  const prefix = options.hideLabel ? '' : `${label} `
   const reset = clock ? 'resets 18:30' : '2h 14m left'
   const bar = options.showBar
     ? `${progressBar(24, options.width ?? 10, options.barStyle)} `
@@ -107,19 +106,11 @@ function RateLimitOptions({
           value={show}
           onChange={(rateShow) => setOpt({ rateShow })}
           options={[
-            { value: 'both', label: `Both — ${prefix}${bar}24% (${reset})` },
-            { value: 'percent', label: `Used only — ${prefix}${bar}24%` },
+            { value: 'both', label: `Both — ${label} ${bar}24% (${reset})` },
+            { value: 'percent', label: `Used only — ${label} ${bar}24%` },
             {
               value: 'reset',
-              label: `Reset only — ${prefix}${bar}${
-                options.hideLabel
-                  ? clock
-                    ? '18:30'
-                    : '2h 14m'
-                  : clock
-                    ? 'at 18:30'
-                    : 'in 2h 14m'
-              }`,
+              label: `Reset only — ${label} ${bar}${clock ? 'at 18:30' : 'in 2h 14m'}`,
             },
           ]}
         />
@@ -168,12 +159,6 @@ function RateLimitOptions({
         </Field>
       )}
 
-      <Toggle
-        label={`Hide the "${label}" label`}
-        hint="Useful when an icon or a neighbouring segment already names the window."
-        checked={options.hideLabel === true}
-        onChange={(hideLabel) => setOpt({ hideLabel })}
-      />
     </>
   )
 }

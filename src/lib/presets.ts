@@ -201,11 +201,22 @@ const RETIRED_KINDS: Record<string, { kind: SegmentKind; options: SegmentOptions
   rate_limit_7d_reset: { kind: 'rate_limit_7d', options: { rateShow: 'reset' } },
 }
 
+/**
+ * Options that existed in a shared link but no longer mean anything. Dropped on
+ * decode so they stop riding along in every re-encoded URL.
+ */
+const RETIRED_OPTIONS = ['hideLabel']
+
+const liveOptions = (o: SegmentOptions | undefined): SegmentOptions =>
+  Object.fromEntries(
+    Object.entries(o ?? {}).filter(([k]) => !RETIRED_OPTIONS.includes(k)),
+  ) as SegmentOptions
+
 const unpackSegment = (p: PackedSegment): Segment | null => {
   const retired = RETIRED_KINDS[p.k]
   if (retired) {
     const s = makeSegment(retired.kind)
-    s.options = { ...s.options, ...retired.options, ...(p.o ?? {}) }
+    s.options = { ...s.options, ...retired.options, ...liveOptions(p.o) }
     if (p.i !== undefined) s.icon = p.i
     if (p.x !== undefined) s.suffix = p.x
     if (p.f !== undefined) s.fg = p.f
@@ -218,7 +229,7 @@ const unpackSegment = (p: PackedSegment): Segment | null => {
   if (p.x !== undefined) s.suffix = p.x
   if (p.f !== undefined) s.fg = p.f
   if (p.b !== undefined) s.bg = p.b
-  if (p.o) s.options = { ...s.options, ...p.o }
+  if (p.o) s.options = { ...s.options, ...liveOptions(p.o) }
   return s
 }
 

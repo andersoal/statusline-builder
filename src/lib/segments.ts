@@ -118,8 +118,8 @@ export const clockAt = (epoch: number) =>
  * A rate-limit window renders the used percentage, its reset time, or both,
  * optionally led by a usage bar. Combined, the reset goes in parentheses —
  * "5h ▓▓░░░░░░░░ 24% (2h 14m left)" — which is how these windows are usually
- * read. The "5h"/"7d" label can be dropped when an icon or a neighbouring
- * segment already says which window it is.
+ * read. The "5h"/"7d" label always leads: it is what tells the two windows
+ * apart, and it appears once now that the reset lives in this segment.
  */
 export const rateLimitText = (
   label: string,
@@ -130,7 +130,6 @@ export const rateLimitText = (
 ): string | null => {
   const show = o.rateShow ?? 'both'
   const clock = o.timeStyle === 'clock'
-  const prefix = o.hideLabel ? '' : `${label} `
   // The bar tracks the percentage even when the text shows only the reset.
   const bar =
     o.showBar && pct !== undefined ? `${progressBar(pct, o.width ?? 10, o.barStyle)} ` : ''
@@ -138,17 +137,15 @@ export const rateLimitText = (
   if (show === 'reset') {
     if (!resetsAt) return null
     const value = clock ? clockAt(resetsAt) : humanUntil(resetsAt, now)
-    // "5h in 2h 14m" reads well; a bare "in 2h 14m" does not, so the
-    // connector goes away with the label it belongs to.
-    return o.hideLabel ? bar + value : `${prefix}${bar}${clock ? 'at' : 'in'} ${value}`
+    return `${label} ${bar}${clock ? 'at' : 'in'} ${value}`
   }
 
   if (pct === undefined) return null
   const percent = `${Math.round(pct)}%`
-  if (show === 'percent' || !resetsAt) return prefix + bar + percent
+  if (show === 'percent' || !resetsAt) return `${label} ${bar}${percent}`
 
   const inner = clock ? `resets ${clockAt(resetsAt)}` : `${humanUntil(resetsAt, now)} left`
-  return `${prefix}${bar}${percent} (${inner})`
+  return `${label} ${bar}${percent} (${inner})`
 }
 
 /** The bash equivalent of `rateLimitText`, assembled from the two shell vars. */
@@ -160,33 +157,31 @@ export const rateLimitBash = (
 ): string => {
   const show = o.rateShow ?? 'both'
   const clock = o.timeStyle === 'clock'
-  const prefix = o.hideLabel ? '' : `${label} `
   const reset = clock ? `$(sl_clockat "$${resetVar}")` : `$(sl_until "$${resetVar}")`
   const percent = `$(printf '%.0f%%' "$${pctVar}")`
   const bar = o.showBar ? `${barBash(pctVar, o)} ` : ''
 
   if (show === 'reset') {
-    const connector = o.hideLabel ? '' : `${prefix}%BAR%${clock ? 'at' : 'in'} `
-    const body = (o.hideLabel ? '%BAR%' : connector) + reset
+    const connector = clock ? 'at' : 'in'
     // The bar needs the percentage, which can be absent while the reset is not.
     return o.showBar
       ? `v=""
 if [ -n "$${resetVar}" ]; then
   rb=""
   [ -n "$${pctVar}" ] && rb="${bar}"
-  v="${body.replace('%BAR%', '${rb}')}"
+  v="${label} \${rb}${connector} ${reset}"
 fi`
       : `v=""
-[ -n "$${resetVar}" ] && v="${body.replace('%BAR%', '')}"`
+[ -n "$${resetVar}" ] && v="${label} ${connector} ${reset}"`
   }
 
   if (show === 'percent')
     return `v=""
-[ -n "$${pctVar}" ] && v="${prefix}${bar}${percent}"`
+[ -n "$${pctVar}" ] && v="${label} ${bar}${percent}"`
 
   return `v=""
 if [ -n "$${pctVar}" ]; then
-  v="${prefix}${bar}${percent}"
+  v="${label} ${bar}${percent}"
   [ -n "$${resetVar}" ] && v="$v (${clock ? `resets ${reset}` : `${reset} left`})"
 fi`
 }
