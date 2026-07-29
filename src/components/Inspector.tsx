@@ -1,4 +1,4 @@
-import { DEFS_BY_KIND } from '../lib/segments'
+import { DEFS_BY_KIND, progressBar } from '../lib/segments'
 import type {
   Config,
   PathStyle,
@@ -19,9 +19,11 @@ const SWATCHES = [
 
 // Deliberately no Nerd Font glyphs: they render as empty boxes unless the
 // viewer has a patched font, which made most of the old picker unusable.
-// These 15 are plain Unicode and emoji that any terminal font covers.
+// These 29 are plain Unicode and emoji that any terminal font covers. With
+// the "no icon" button they fill two rows of 15.
 const ICONS = [
-  '✳', '🤖', '📁', '🌿', '💰', '⏱', '🧠', '📝', '🔀', '⚡', '🔥', '⚠', '✓', '❯', '●',
+  '✳', '🤖', '📁', '🌿', '💰', '⏱', '🧠', '📝', '🔀', '⚡', '🔥', '🚀', '🐳', '📦',
+  '🔒', '🌐', '💡', '⏳', '🎯', '🧪', '🔔', '⚠', '✓', '✗', '★', '◆', '●', '▸', '❯',
 ]
 
 function SwatchRow({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -57,6 +59,7 @@ function RateLimitOptions({
   const clock = options.timeStyle === 'clock'
   const prefix = options.hideLabel ? '' : `${label} `
   const reset = clock ? 'resets 18:30' : '2h 14m left'
+  const bar = options.showBar ? `${progressBar(24, options.width ?? 10)} ` : ''
 
   return (
     <>
@@ -65,21 +68,43 @@ function RateLimitOptions({
           value={show}
           onChange={(rateShow) => setOpt({ rateShow })}
           options={[
-            { value: 'both', label: `Both — ${prefix}24% (${reset})` },
-            { value: 'percent', label: `Used only — ${prefix}24%` },
+            { value: 'both', label: `Both — ${prefix}${bar}24% (${reset})` },
+            { value: 'percent', label: `Used only — ${prefix}${bar}24%` },
             {
               value: 'reset',
-              label: `Reset only — ${
+              label: `Reset only — ${prefix}${bar}${
                 options.hideLabel
                   ? clock
                     ? '18:30'
                     : '2h 14m'
-                  : `${prefix}${clock ? 'at 18:30' : 'in 2h 14m'}`
+                  : clock
+                    ? 'at 18:30'
+                    : 'in 2h 14m'
               }`,
             },
           ]}
         />
       </Field>
+
+      <Toggle
+        label="Usage bar"
+        hint="Drawn ahead of the text. Tracks the used percentage even when only the reset is shown."
+        checked={options.showBar === true}
+        onChange={(showBar) => setOpt({ showBar })}
+      />
+
+      {options.showBar && (
+        <Field label={`Bar width — ${options.width ?? 10} characters`}>
+          <input
+            type="range"
+            min={4}
+            max={24}
+            value={options.width ?? 10}
+            onChange={(e) => setOpt({ width: Number(e.target.value) })}
+            className="w-full accent-[#d97757]"
+          />
+        </Field>
+      )}
 
       {show !== 'percent' && (
         <Field
@@ -169,33 +194,22 @@ function SegmentInspector({
           hint="Rendered before the value, separated by a space. Any text works, not just these."
         >
           <TextInput value={segment.icon} onChange={(icon) => set({ icon })} mono />
-          <div className="flex flex-wrap gap-1 mt-1.5">
-            <button
-              type="button"
-              onClick={() => set({ icon: '' })}
-              title="No icon"
-              className={cx(
-                'h-7 min-w-7 px-1 rounded font-mono text-sm border transition-colors',
-                segment.icon === ''
-                  ? 'border-brand text-ink-50'
-                  : 'border-ink-700 text-ink-400 hover:text-ink-50 hover:border-ink-600',
-              )}
-            >
-              ∅
-            </button>
-            {ICONS.map((ic) => (
+          {/* 15 per row, so the 29 icons plus "no icon" fill exactly two rows. */}
+          <div className="grid grid-cols-[repeat(15,minmax(0,1fr))] gap-0.5 mt-1.5">
+            {['', ...ICONS].map((ic) => (
               <button
-                key={ic}
+                key={ic || 'none'}
                 type="button"
+                title={ic ? undefined : 'No icon'}
                 onClick={() => set({ icon: ic })}
                 className={cx(
-                  'h-7 min-w-7 px-1 rounded font-mono text-sm border transition-colors',
+                  'grid aspect-square place-items-center rounded font-mono text-[13px] leading-none border transition-colors',
                   segment.icon === ic
                     ? 'border-brand text-ink-50'
                     : 'border-ink-700 text-ink-400 hover:text-ink-50 hover:border-ink-600',
                 )}
               >
-                {ic}
+                {ic || '∅'}
               </button>
             ))}
           </div>

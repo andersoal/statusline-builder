@@ -54,6 +54,8 @@ export interface SegmentOptions {
   width?: number
   /** rate limit: used percentage, reset time, or both */
   rateShow?: RateShow
+  /** rate limit: draw a usage bar ahead of the text */
+  showBar?: boolean
   /** rate limit: how `resets_at` reads */
   timeStyle?: TimeStyle
   /** rate limit: drop the leading "5h"/"7d" window label */

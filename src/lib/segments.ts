@@ -22,7 +22,8 @@ export interface SegmentDef {
   defaults?: SegmentOptions
   /** jq paths this segment needs: shell var name -> jq expression */
   vars?: Record<string, string>
-  helpers?: HelperName[]
+  /** A function when the set depends on options, so unused helpers stay out of the script. */
+  helpers?: HelperName[] | ((o: SegmentOptions) => HelperName[])
   needsGit?: boolean
   /** which option controls to render in the inspector */
   opts?: OptionKey[]
@@ -114,10 +115,11 @@ export const clockAt = (epoch: number) =>
   })
 
 /**
- * A rate-limit window renders the used percentage, its reset time, or both.
- * Combined, the reset goes in parentheses — "5h 24% (2h 14m left)" — which is
- * what these windows are usually read as. The "5h"/"7d" label can be dropped
- * when an icon or a neighbouring segment already says which window it is.
+ * A rate-limit window renders the used percentage, its reset time, or both,
+ * optionally led by a usage bar. Combined, the reset goes in parentheses —
+ * "5h ▓▓░░░░░░░░ 24% (2h 14m left)" — which is how these windows are usually
+ * read. The "5h"/"7d" label can be dropped when an icon or a neighbouring
+ * segment already says which window it is.
  */
 export const rateLimitText = (
   label: string,
@@ -129,21 +131,23 @@ export const rateLimitText = (
   const show = o.rateShow ?? 'both'
   const clock = o.timeStyle === 'clock'
   const prefix = o.hideLabel ? '' : `${label} `
+  // The bar tracks the percentage even when the text shows only the reset.
+  const bar = o.showBar && pct !== undefined ? `${progressBar(pct, o.width ?? 10)} ` : ''
 
   if (show === 'reset') {
     if (!resetsAt) return null
     const value = clock ? clockAt(resetsAt) : humanUntil(resetsAt, now)
     // "5h in 2h 14m" reads well; a bare "in 2h 14m" does not, so the
     // connector goes away with the label it belongs to.
-    return o.hideLabel ? value : `${prefix}${clock ? 'at' : 'in'} ${value}`
+    return o.hideLabel ? bar + value : `${prefix}${bar}${clock ? 'at' : 'in'} ${value}`
   }
 
   if (pct === undefined) return null
   const percent = `${Math.round(pct)}%`
-  if (show === 'percent' || !resetsAt) return prefix + percent
+  if (show === 'percent' || !resetsAt) return prefix + bar + percent
 
   const inner = clock ? `resets ${clockAt(resetsAt)}` : `${humanUntil(resetsAt, now)} left`
-  return `${prefix}${percent} (${inner})`
+  return `${prefix}${bar}${percent} (${inner})`
 }
 
 /** The bash equivalent of `rateLimitText`, assembled from the two shell vars. */
@@ -158,18 +162,30 @@ export const rateLimitBash = (
   const prefix = o.hideLabel ? '' : `${label} `
   const reset = clock ? `$(sl_clockat "$${resetVar}")` : `$(sl_until "$${resetVar}")`
   const percent = `$(printf '%.0f%%' "$${pctVar}")`
+  const bar = o.showBar ? `$(sl_bar "$${pctVar}" ${o.width ?? 10}) ` : ''
 
-  if (show === 'reset')
-    return `v=""
-[ -n "$${resetVar}" ] && v="${o.hideLabel ? '' : `${prefix}${clock ? 'at' : 'in'} `}${reset}"`
+  if (show === 'reset') {
+    const connector = o.hideLabel ? '' : `${prefix}%BAR%${clock ? 'at' : 'in'} `
+    const body = (o.hideLabel ? '%BAR%' : connector) + reset
+    // The bar needs the percentage, which can be absent while the reset is not.
+    return o.showBar
+      ? `v=""
+if [ -n "$${resetVar}" ]; then
+  rb=""
+  [ -n "$${pctVar}" ] && rb="${bar}"
+  v="${body.replace('%BAR%', '${rb}')}"
+fi`
+      : `v=""
+[ -n "$${resetVar}" ] && v="${body.replace('%BAR%', '')}"`
+  }
 
   if (show === 'percent')
     return `v=""
-[ -n "$${pctVar}" ] && v="${prefix}${percent}"`
+[ -n "$${pctVar}" ] && v="${prefix}${bar}${percent}"`
 
   return `v=""
 if [ -n "$${pctVar}" ]; then
-  v="${prefix}${percent}"
+  v="${prefix}${bar}${percent}"
   [ -n "$${resetVar}" ] && v="$v (${clock ? `resets ${reset}` : `${reset} left`})"
 fi`
 }
@@ -507,9 +523,14 @@ fi`,
     fg: C.yellow,
     bg: C.yellow,
     optionalField: true,
-    defaults: { rateShow: 'both', timeStyle: 'countdown' },
+    defaults: { rateShow: 'both', timeStyle: 'countdown', width: 10 },
     opts: ['rateLimit'],
-    helpers: ['until', 'clockat'],
+    helpers: (o) => [
+      ...((o.rateShow ?? 'both') !== 'percent'
+        ? [o.timeStyle === 'clock' ? ('clockat' as const) : ('until' as const)]
+        : []),
+      ...(o.showBar ? [('bar' as const)] : []),
+    ],
     vars: {
       SL_RL_5H: '.rate_limits.five_hour.used_percentage // ""',
       SL_RL_5H_RESET: '.rate_limits.five_hour.resets_at // ""',
@@ -533,9 +554,14 @@ fi`,
     fg: C.yellow,
     bg: C.yellow,
     optionalField: true,
-    defaults: { rateShow: 'both', timeStyle: 'countdown' },
+    defaults: { rateShow: 'both', timeStyle: 'countdown', width: 10 },
     opts: ['rateLimit'],
-    helpers: ['until', 'clockat'],
+    helpers: (o) => [
+      ...((o.rateShow ?? 'both') !== 'percent'
+        ? [o.timeStyle === 'clock' ? ('clockat' as const) : ('until' as const)]
+        : []),
+      ...(o.showBar ? [('bar' as const)] : []),
+    ],
     vars: {
       SL_RL_7D: '.rate_limits.seven_day.used_percentage // ""',
       SL_RL_7D_RESET: '.rate_limits.seven_day.resets_at // ""',
@@ -680,7 +706,7 @@ export const DEFS_BY_KIND = Object.fromEntries(
 
 export const segmentHelpers = (kind: SegmentKind, o: SegmentOptions): HelperName[] => {
   const def = DEFS_BY_KIND[kind]
-  const own = def.helpers ?? []
+  const own = typeof def.helpers === 'function' ? def.helpers(o) : (def.helpers ?? [])
   return def.opts?.includes('pathStyle') ? [...own, ...pathHelpers(o.pathStyle)] : own
 }
 
