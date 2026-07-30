@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { useLang } from '../lib/lang-context'
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 
@@ -217,6 +218,7 @@ export function CopyButton({
   label?: string
   variant?: 'ghost' | 'solid' | 'outline'
 }) {
+  const { t } = useLang()
   const [done, setDone] = useState(false)
   useEffect(() => {
     if (!done) return
@@ -234,7 +236,7 @@ export function CopyButton({
         )
       }}
     >
-      {done ? 'Copied' : label}
+      {done ? t('app.copied') : label}
     </Button>
   )
 }

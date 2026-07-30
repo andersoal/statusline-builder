@@ -65,3 +65,7 @@ src/lib/sample.ts     the four sample payloads
 ```
 
 Each segment declares its jq path, its bash expression and its preview value in one place, so the browser preview and the generated script cannot drift apart.
+
+## Languages
+
+The UI ships in English and Korean. It follows the browser's `Accept-Language` on first visit and can be switched in the header; the choice is remembered per browser. The generated `statusline.sh` stays in English regardless — it is a shell script that gets committed and shared.

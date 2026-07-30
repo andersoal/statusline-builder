@@ -1,7 +1,9 @@
 import { useState, type DragEvent } from 'react'
 import { renderParts } from '../lib/render'
 import { SCENARIOS } from '../lib/sample'
-import { DEFS_BY_KIND, GROUPS, SEGMENT_DEFS, isLineBreak } from '../lib/segments'
+import { segmentCopy } from '../lib/i18n'
+import { useLang } from '../lib/lang-context'
+import { DEFS_BY_KIND, GROUPS, GROUP_KEYS, SEGMENT_DEFS, isLineBreak } from '../lib/segments'
 import type { Config, Segment, SegmentKind } from '../lib/types'
 import { Button, Panel, cx } from './ui'
 
@@ -12,24 +14,31 @@ export function Palette({
   cfg: Config
   onAdd: (kind: SegmentKind) => void
 }) {
+  const { lang, t } = useLang()
   const [query, setQuery] = useState('')
   const counts = cfg.segments.reduce<Record<string, number>>((acc, s) => {
     acc[s.kind] = (acc[s.kind] ?? 0) + 1
     return acc
   }, {})
 
+  // Search both languages' copy so a Korean query still finds English labels.
   const q = query.trim().toLowerCase()
-  const matches = SEGMENT_DEFS.filter(
-    (d) => !q || d.label.toLowerCase().includes(q) || d.desc.toLowerCase().includes(q),
-  )
+  const copyOf = (d: (typeof SEGMENT_DEFS)[number]) => segmentCopy(lang, d.kind, d)
+  const matches = SEGMENT_DEFS.filter((d) => {
+    if (!q) return true
+    const local = copyOf(d)
+    return [d.label, d.desc, local.label, local.desc].some((s) =>
+      s.toLowerCase().includes(q),
+    )
+  })
 
   return (
-    <Panel title="Segments" subtitle="Click to append to the status line">
+    <Panel title={t('palette.title')} subtitle={t('palette.subtitle')}>
       <div className="px-3 pt-3">
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search segments…"
+          placeholder={t('palette.search')}
           className="w-full h-8 rounded-lg bg-ink-950 border border-ink-700 px-2.5 text-sm text-ink-50 outline-none focus:border-brand"
         />
       </div>
@@ -40,7 +49,7 @@ export function Palette({
           return (
             <div key={group}>
               <h3 className="text-[11px] font-semibold uppercase tracking-wider text-ink-600 mb-1.5">
-                {group}
+                {t(GROUP_KEYS[group])}
               </h3>
               <div className="flex flex-col gap-1">
                 {defs.map((d) => (
@@ -48,7 +57,7 @@ export function Palette({
                     key={d.kind}
                     type="button"
                     onClick={() => onAdd(d.kind)}
-                    title={d.desc}
+                    title={copyOf(d).desc}
                     className="group flex items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-ink-850 transition-colors"
                   >
                     {d.isBreak ? (
@@ -62,7 +71,7 @@ export function Palette({
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5">
                         <span className="text-sm text-ink-200 group-hover:text-ink-50">
-                          {d.label}
+                          {copyOf(d).label}
                         </span>
                         {counts[d.kind] ? (
                           <span className="rounded bg-ink-800 px-1 text-[10px] text-ink-400">
@@ -72,13 +81,15 @@ export function Palette({
                         {d.optionalField && (
                           <span
                             className="text-[10px] text-ink-600"
-                            title="Not always present in the payload"
+                            title={t('palette.optionalTitle')}
                           >
-                            optional
+                            {t('palette.optional')}
                           </span>
                         )}
                       </span>
-                      <span className="block text-[11px] leading-snug text-ink-600">{d.desc}</span>
+                      <span className="block text-[11px] leading-snug text-ink-600">
+                        {copyOf(d).desc}
+                      </span>
                     </span>
                     <span className="text-ink-600 opacity-0 group-hover:opacity-100 text-sm">+</span>
                   </button>
@@ -88,7 +99,7 @@ export function Palette({
           )
         })}
         {!matches.length && (
-          <p className="text-sm text-ink-600 px-2">No segment matches “{query}”.</p>
+          <p className="text-sm text-ink-600 px-2">{t('palette.noMatch', { query })}</p>
         )}
       </div>
     </Panel>
@@ -108,6 +119,7 @@ export function SegmentList({
   onSelect: (id: string | null) => void
   onChange: (segments: Segment[]) => void
 }) {
+  const { lang, t } = useLang()
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [overIndex, setOverIndex] = useState<number | null>(null)
 
@@ -167,16 +179,16 @@ export function SegmentList({
 
   return (
     <Panel
-      title="Order"
-      subtitle={
-        lineCount > 1
-          ? `${contentCount} segments · ${lineCount} lines · drag to reorder`
-          : `${contentCount} segment${contentCount === 1 ? '' : 's'} · drag to reorder`
-      }
+      title={t('order.title')}
+      subtitle={[
+        contentCount === 1 ? t('order.segment') : t('order.segments', { count: contentCount }),
+        ...(lineCount > 1 ? [t('order.lines', { count: lineCount })] : []),
+        t('order.dragToReorder'),
+      ].join(' · ')}
       right={
         cfg.segments.length > 0 ? (
           <Button size="sm" onClick={() => onChange([])}>
-            Clear
+            {t('order.clear')}
           </Button>
         ) : undefined
       }
@@ -184,7 +196,7 @@ export function SegmentList({
       <div className="overflow-y-auto p-2 flex flex-col gap-1 min-h-0">
         {cfg.segments.length === 0 && (
           <p className="px-2 py-6 text-center text-sm text-ink-600">
-            Pick a segment on the left to start.
+            {t('order.empty')}
           </p>
         )}
         {cfg.segments.map((s, i) => {
@@ -202,16 +214,16 @@ export function SegmentList({
               >
                 <span className="text-ink-700 text-xs select-none">⠿</span>
                 <span className="flex-1 text-center text-[10px] font-medium uppercase tracking-wider text-ink-600">
-                  ↵ new line — line {lineNo + 1} starts below
+                  {t('order.newLine', { n: lineNo + 1 })}
                 </span>
                 <span className="flex items-center opacity-0 group-hover:opacity-100">
-                  <Button size="sm" title="Move up" onClick={() => move(i, i - 1)}>
+                  <Button size="sm" title={t('order.moveUp')} onClick={() => move(i, i - 1)}>
                     ↑
                   </Button>
-                  <Button size="sm" title="Move down" onClick={() => move(i, i + 1)}>
+                  <Button size="sm" title={t('order.moveDown')} onClick={() => move(i, i + 1)}>
                     ↓
                   </Button>
-                  <Button size="sm" title="Remove" onClick={() => remove(s.id)}>
+                  <Button size="sm" title={t('order.remove')} onClick={() => remove(s.id)}>
                     ✕
                   </Button>
                 </span>
@@ -236,7 +248,7 @@ export function SegmentList({
               <span className="text-ink-700 text-xs select-none">⠿</span>
               {lineCount > 1 && (
                 <span
-                  title={`Line ${lineNo}`}
+                  title={t('order.lineTitle', { n: lineNo })}
                   className="grid h-4 w-4 shrink-0 place-items-center rounded bg-ink-800 text-[9px] font-medium text-ink-500"
                 >
                   {lineNo}
@@ -254,25 +266,25 @@ export function SegmentList({
                   )}
                 >
                   {s.icon ? `${s.icon} ` : ''}
-                  {def.label}
+                  {segmentCopy(lang, s.kind, def).label}
                 </span>
                 {hidden && (
                   <span className="block text-[10px] text-ink-600">
-                    empty in this payload — hidden
+                    {t('order.hidden')}
                   </span>
                 )}
               </span>
               <span className="flex items-center opacity-0 group-hover:opacity-100">
-                <Button size="sm" title="Move up" onClick={() => move(i, i - 1)}>
+                <Button size="sm" title={t('order.moveUp')} onClick={() => move(i, i - 1)}>
                   ↑
                 </Button>
-                <Button size="sm" title="Move down" onClick={() => move(i, i + 1)}>
+                <Button size="sm" title={t('order.moveDown')} onClick={() => move(i, i + 1)}>
                   ↓
                 </Button>
-                <Button size="sm" title="Duplicate" onClick={() => duplicate(i)}>
+                <Button size="sm" title={t('order.duplicate')} onClick={() => duplicate(i)}>
                   ⧉
                 </Button>
-                <Button size="sm" title="Remove" onClick={() => remove(s.id)}>
+                <Button size="sm" title={t('order.remove')} onClick={() => remove(s.id)}>
                   ✕
                 </Button>
               </span>

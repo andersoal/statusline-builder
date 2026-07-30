@@ -1,3 +1,4 @@
+import type { StringKey } from './i18n'
 import type { BarStyle, PreviewEnv, SegmentKind, SegmentOptions, StatusLineInput } from './types'
 
 export type HelperName = 'tilde' | 'short' | 'dur' | 'bar' | 'kilo' | 'until' | 'clockat'
@@ -757,6 +758,16 @@ export const segmentHelpers = (kind: SegmentKind, o: SegmentOptions): HelperName
   const def = DEFS_BY_KIND[kind]
   const own = typeof def.helpers === 'function' ? def.helpers(o) : (def.helpers ?? [])
   return def.opts?.includes('pathStyle') ? [...own, ...pathHelpers(o.pathStyle)] : own
+}
+
+/** Group heading i18n keys, so the palette headings follow the language. */
+export const GROUP_KEYS: Record<SegmentGroup, StringKey> = {
+  'Model & Session': 'group.model',
+  'Directory & Git': 'group.dir',
+  'Context & Limits': 'group.context',
+  'Cost & Activity': 'group.cost',
+  Layout: 'group.layout',
+  Custom: 'group.custom',
 }
 
 export const GROUPS: SegmentGroup[] = [

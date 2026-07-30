@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import { POWERLINE_GLYPH, renderLines, type RenderedPart, separatorText } from '../lib/render'
 import { SCENARIOS } from '../lib/sample'
+import { useLang } from '../lib/lang-context'
 import type { Config } from '../lib/types'
 import { cx } from './ui'
 
@@ -68,11 +69,12 @@ export function StatusLine({
   onSelect?: (id: string) => void
   selectedId?: string | null
 }) {
+  const { t } = useLang()
   const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0]
   const lines = renderLines(cfg, scenario.data, scenario.env).filter((parts) => parts.length > 0)
 
   if (lines.length === 0)
-    return <span className="text-ink-600 italic">nothing to show for this payload</span>
+    return <span className="text-ink-600 italic">{t('preview.empty')}</span>
 
   return (
     <div className="flex flex-col gap-1">
@@ -96,6 +98,7 @@ export function Preview({
   selectedId: string | null
   onSelect: (id: string) => void
 }) {
+  const { t } = useLang()
   const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0]
 
   return (
@@ -110,7 +113,7 @@ export function Preview({
           <button
             key={s.id}
             type="button"
-            title={s.hint}
+            title={t(s.hintKey)}
             onClick={() => setScenarioId(s.id)}
             className={cx(
               'h-7 rounded-md px-2.5 text-xs font-medium transition-colors',
@@ -119,7 +122,7 @@ export function Preview({
                 : 'text-ink-400 hover:text-ink-200 hover:bg-ink-850',
             )}
           >
-            {s.label}
+            {t(s.labelKey)}
           </button>
         ))}
       </div>
@@ -146,9 +149,8 @@ export function Preview({
       </div>
 
       <p className="px-4 py-2 text-[11px] text-ink-600 border-t border-ink-800">
-        {scenario.hint}
-        {cfg.separator === 'powerline' &&
-          ' · Powerline arrows need a Nerd Font in your terminal.'}
+        {t(scenario.hintKey)}
+        {cfg.separator === 'powerline' && ` · ${t('preview.nerdFont')}`}
       </p>
     </div>
   )

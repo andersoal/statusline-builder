@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { generateScript, generateSettings } from '../lib/generate'
+import { useLang } from '../lib/lang-context'
 import { SCENARIOS } from '../lib/sample'
 import type { Config } from '../lib/types'
 import { Button, CopyButton, Panel, cx } from './ui'
@@ -31,6 +32,7 @@ function Code({ text }: { text: string }) {
 }
 
 export function OutputPanel({ cfg }: { cfg: Config }) {
+  const { t } = useLang()
   const [tab, setTab] = useState<Tab>('script')
   const script = generateScript(cfg)
   const settings = generateSettings(cfg, SCRIPT_PATH)
@@ -59,19 +61,19 @@ export function OutputPanel({ cfg }: { cfg: Config }) {
   const tabs: [Tab, string][] = [
     ['script', 'statusline.sh'],
     ['settings', 'settings.json'],
-    ['install', 'One-line install'],
+    ['install', t('output.tab.install')],
   ]
 
   return (
     <Panel
-      title="Output"
-      subtitle="Copy the script, then point settings.json at it"
+      title={t('output.title')}
+      subtitle={t('output.subtitle')}
       right={
         <div className="flex items-center gap-1.5">
           <Button size="sm" variant="outline" onClick={download}>
-            Download
+            {t('output.download')}
           </Button>
-          <CopyButton text={body} variant="solid" label="Copy" />
+          <CopyButton text={body} variant="solid" label={t('output.copy')} />
         </div>
       }
     >
@@ -99,16 +101,18 @@ export function OutputPanel({ cfg }: { cfg: Config }) {
 
       {tab === 'install' ? (
         <ol className="px-4 pb-4 text-xs text-ink-400 list-decimal ml-4 space-y-1">
-          <li>Paste the block above into your shell — it writes the script and makes it executable.</li>
+          <li>{t('output.install.1')}</li>
           <li>
-            Merge the <span className="font-mono text-ink-200">settings.json</span> tab into{' '}
-            <span className="font-mono text-ink-200">~/.claude/settings.json</span>.
+            {t('output.install.2a')}{' '}
+            <span className="font-mono text-ink-200">settings.json</span>{' '}
+            {t('output.install.2b')}{' '}
+            <span className="font-mono text-ink-200">~/.claude/settings.json</span>
           </li>
-          <li>Restart Claude Code, or open a new session.</li>
+          <li>{t('output.install.3')}</li>
         </ol>
       ) : (
         <div className="px-4 pb-4">
-          <p className="text-xs text-ink-400 mb-1.5">Test it without launching Claude Code:</p>
+          <p className="text-xs text-ink-400 mb-1.5">{t('output.test')}</p>
           <div className="flex items-start gap-2">
             <code className="flex-1 min-w-0 rounded-lg border border-ink-800 bg-ink-950 px-2.5 py-2 text-[11px] font-mono text-ink-400 truncate">
               {testCommand}

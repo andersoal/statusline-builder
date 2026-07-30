@@ -1,3 +1,4 @@
+import type { StringKey } from './i18n'
 import { DEFS_BY_KIND } from './segments'
 import type { Config, Segment, SegmentKind, SegmentOptions } from './types'
 
@@ -40,8 +41,9 @@ const base: Omit<Config, 'segments'> = {
 
 export interface Preset {
   id: string
-  name: string
-  desc: string
+  /** i18n keys rather than literals, so the picker follows the chosen language. */
+  nameKey: StringKey
+  descKey: StringKey
   build: () => Config
 }
 
@@ -50,8 +52,8 @@ const seg = (kind: SegmentKind, o?: Partial<Segment>) => makeSegment(kind, o)
 export const PRESETS: Preset[] = [
   {
     id: 'minimal',
-    name: 'Minimal',
-    desc: 'Model and folder. Nothing else.',
+    nameKey: 'preset.minimal.name',
+    descKey: 'preset.minimal.desc',
     build: () => ({
       ...base,
       separator: 'space',
@@ -60,8 +62,8 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'developer',
-    name: 'Developer',
-    desc: 'Model, folder, branch, git status, context.',
+    nameKey: 'preset.developer.name',
+    descKey: 'preset.developer.desc',
     build: () => ({
       ...base,
       segments: [
@@ -75,8 +77,8 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'powerline',
-    name: 'Powerline',
-    desc: 'Solid colour blocks with arrow transitions. Needs a Nerd Font.',
+    nameKey: 'preset.powerline.name',
+    descKey: 'preset.powerline.desc',
     build: () => ({
       ...base,
       separator: 'powerline',
@@ -96,8 +98,8 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'budget',
-    name: 'Budget watch',
-    desc: 'Cost, session time, and both rate-limit windows with their resets.',
+    nameKey: 'preset.budget.name',
+    descKey: 'preset.budget.desc',
     build: () => ({
       ...base,
       refreshInterval: 30,
@@ -113,8 +115,8 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'context',
-    name: 'Context focus',
-    desc: 'A usage bar, percentage, and token counts.',
+    nameKey: 'preset.context.name',
+    descKey: 'preset.context.desc',
     build: () => ({
       ...base,
       refreshInterval: 5,
@@ -129,8 +131,8 @@ export const PRESETS: Preset[] = [
   },
   {
     id: 'everything',
-    name: 'Kitchen sink',
-    desc: 'Almost every field, so you can strip back what you do not need.',
+    nameKey: 'preset.everything.name',
+    descKey: 'preset.everything.desc',
     build: () => ({
       ...base,
       separator: 'custom',

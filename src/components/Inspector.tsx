@@ -1,3 +1,5 @@
+import { segmentCopy } from '../lib/i18n'
+import { useLang } from '../lib/lang-context'
 import { BAR_STYLES, DEFS_BY_KIND, contextText, progressBar } from '../lib/segments'
 import type {
   BarStyle,
@@ -56,9 +58,10 @@ function BarStylePicker({
   width: number
   onChange: (v: BarStyle) => void
 }) {
+  const { t } = useLang()
   const sample = Math.min(width, 8)
   return (
-    <Field label="Bar style" hint="All five render without a Nerd Font. ASCII avoids Unicode entirely.">
+    <Field label={t('inspect.barStyle')} hint={t('inspect.barStyleHint')}>
       <div className="flex flex-col gap-1">
         {BAR_STYLES.map((s) => (
           <button
@@ -90,25 +93,29 @@ function ContextOptions({
   options: SegmentOptions
   setOpt: (patch: Partial<SegmentOptions>) => void
 }) {
+  const { t } = useLang()
   const preview = contextText(42, 84_500, 200_000, options)
 
   return (
     <>
-      <Field label="Show" hint={preview ? `Renders as ${preview}` : 'Pick at least one part.'}>
+      <Field
+        label={t('inspect.show')}
+        hint={preview ? t('inspect.rendersAs', { value: preview }) : t('inspect.pickOne')}
+      >
         <div className="flex flex-col gap-2.5">
           <Toggle
-            label="Usage bar"
+            label={t('inspect.usageBar')}
             checked={options.showBar === true}
             onChange={(showBar) => setOpt({ showBar })}
           />
           <Toggle
-            label="Percentage"
+            label={t('inspect.percentage')}
             checked={options.showPct === true}
             onChange={(showPct) => setOpt({ showPct })}
           />
           <Toggle
-            label="Token counts"
-            hint="Tokens in context against the window size."
+            label={t('inspect.tokenCounts')}
+            hint={t('inspect.tokenCountsHint')}
             checked={options.showTokens === true}
             onChange={(showTokens) => setOpt({ showTokens })}
           />
@@ -117,7 +124,7 @@ function ContextOptions({
 
       {options.showBar && (
         <>
-          <Field label={`Bar width — ${options.width ?? 10} characters`}>
+          <Field label={t('inspect.barWidth', { n: options.width ?? 10 })}>
             <input
               type="range"
               min={4}
@@ -147,6 +154,7 @@ function RateLimitOptions({
   options: SegmentOptions
   setOpt: (patch: Partial<SegmentOptions>) => void
 }) {
+  const { t } = useLang()
   const show = options.rateShow ?? 'both'
   const clock = options.timeStyle === 'clock'
   const reset = clock ? 'resets 18:30' : '2h 14m left'
@@ -156,24 +164,32 @@ function RateLimitOptions({
 
   return (
     <>
-      <Field label="Show">
+      <Field label={t('inspect.show')}>
         <Select<RateShow>
           value={show}
           onChange={(rateShow) => setOpt({ rateShow })}
           options={[
-            { value: 'both', label: `Both — ${label} ${bar}24% (${reset})` },
-            { value: 'percent', label: `Used only — ${label} ${bar}24%` },
+            {
+              value: 'both',
+              label: t('inspect.rate.both', { value: `${label} ${bar}24% (${reset})` }),
+            },
+            {
+              value: 'percent',
+              label: t('inspect.rate.percent', { value: `${label} ${bar}24%` }),
+            },
             {
               value: 'reset',
-              label: `Reset only — ${label} ${bar}${clock ? 'at 18:30' : 'in 2h 14m'}`,
+              label: t('inspect.rate.reset', {
+                value: `${label} ${bar}${clock ? 'at 18:30' : 'in 2h 14m'}`,
+              }),
             },
           ]}
         />
       </Field>
 
       <Toggle
-        label="Usage bar"
-        hint="Drawn ahead of the text. Tracks the used percentage even when only the reset is shown."
+        label={t('inspect.usageBar')}
+        hint={t('inspect.rateBarHint')}
         checked={options.showBar === true}
         onChange={(showBar) => setOpt({ showBar })}
       />
@@ -200,15 +216,15 @@ function RateLimitOptions({
 
       {show !== 'percent' && (
         <Field
-          label="Reset display"
-          hint="A countdown needs a refresh interval below to stay accurate."
+          label={t('inspect.resetDisplay')}
+          hint={t('inspect.resetDisplayHint')}
         >
           <Select<TimeStyle>
             value={options.timeStyle ?? 'countdown'}
             onChange={(timeStyle) => setOpt({ timeStyle })}
             options={[
-              { value: 'countdown', label: 'Time remaining — 2h 14m' },
-              { value: 'clock', label: 'Clock time — 18:30' },
+              { value: 'countdown', label: t('inspect.reset.countdown') },
+              { value: 'clock', label: t('inspect.reset.clock') },
             ]}
           />
         </Field>
@@ -229,16 +245,14 @@ export function Inspector({
   onSegmentChange: (s: Segment) => void
   onConfigChange: (c: Partial<Config>) => void
 }) {
+  const { t } = useLang()
   return (
     <div className="flex flex-col gap-4 min-h-0">
       {segment ? (
         <SegmentInspector cfg={cfg} segment={segment} onChange={onSegmentChange} />
       ) : (
-        <Panel title="Segment" subtitle="Select a segment to style it">
-          <p className="px-4 py-6 text-sm text-ink-600">
-            Click a segment in the order list — or in the preview — to change its icon, colours and
-            formatting.
-          </p>
+        <Panel title={t('inspect.title')} subtitle={t('inspect.subtitle')}>
+          <p className="px-4 py-6 text-sm text-ink-600">{t('inspect.placeholder')}</p>
         </Panel>
       )}
       <GlobalInspector cfg={cfg} onChange={onConfigChange} />
@@ -255,7 +269,9 @@ function SegmentInspector({
   segment: Segment
   onChange: (s: Segment) => void
 }) {
+  const { lang, t } = useLang()
   const def = DEFS_BY_KIND[segment.kind]
+  const copy = segmentCopy(lang, segment.kind, def)
   const set = (patch: Partial<Segment>) => onChange({ ...segment, ...patch })
   const setOpt = (patch: Partial<Segment['options']>) =>
     onChange({ ...segment, options: { ...segment.options, ...patch } })
@@ -263,21 +279,18 @@ function SegmentInspector({
 
   if (def.isBreak) {
     return (
-      <Panel title={def.label} subtitle={def.desc}>
-        <p className="px-4 py-4 text-sm text-ink-400">
-          Segments after this point render on the next row, with their own separators and
-          powerline chain. Drag it in the order list to move where the line splits.
-        </p>
+      <Panel title={copy.label} subtitle={copy.desc}>
+        <p className="px-4 py-4 text-sm text-ink-400">{t('inspect.lineBreakBody')}</p>
       </Panel>
     )
   }
 
   return (
-    <Panel title={def.label} subtitle={def.desc}>
+    <Panel title={copy.label} subtitle={copy.desc}>
       <div className="p-4 flex flex-col gap-4">
         <Field
-          label="Icon or prefix"
-          hint="Rendered before the value, separated by a space. Any text works, not just these."
+          label={t('inspect.icon')}
+          hint={t('inspect.iconHint')}
         >
           <TextInput value={segment.icon} onChange={(icon) => set({ icon })} mono />
           {/* 15 per row, so the 29 icons plus "no icon" fill exactly two rows. */}
@@ -286,7 +299,7 @@ function SegmentInspector({
               <button
                 key={ic || 'none'}
                 type="button"
-                title={ic ? undefined : 'No icon'}
+                title={ic ? undefined : t('inspect.noIcon')}
                 onClick={() => set({ icon: ic })}
                 className={cx(
                   'grid aspect-square place-items-center rounded font-mono text-[13px] leading-none border transition-colors',
@@ -302,20 +315,20 @@ function SegmentInspector({
         </Field>
 
         <Field
-          label="Suffix"
-          hint="Appended straight after the value, with no space — units, a trailing glyph."
+          label={t('inspect.suffix')}
+          hint={t('inspect.suffixHint')}
         >
           <TextInput
             value={segment.suffix}
             onChange={(suffix) => set({ suffix })}
-            placeholder="e.g. % or  ago"
+            placeholder={t('inspect.suffixPlaceholder')}
             mono
           />
         </Field>
 
         <div>
           <ColorInput
-            label={powerline ? 'Text colour' : 'Colour'}
+            label={powerline ? t('inspect.textColour') : t('inspect.colour')}
             value={segment.fg}
             onChange={(fg) => set({ fg })}
           />
@@ -324,21 +337,25 @@ function SegmentInspector({
 
         {powerline && (
           <div>
-            <ColorInput label="Block colour" value={segment.bg} onChange={(bg) => set({ bg })} />
+            <ColorInput
+              label={t('inspect.blockColour')}
+              value={segment.bg}
+              onChange={(bg) => set({ bg })}
+            />
             <SwatchRow value={segment.bg} onChange={(bg) => set({ bg })} />
           </div>
         )}
 
         {def.opts?.includes('pathStyle') && (
-          <Field label="Path style">
+          <Field label={t('inspect.pathStyle')}>
             <Select<PathStyle>
               value={segment.options.pathStyle ?? 'basename'}
               onChange={(pathStyle) => setOpt({ pathStyle })}
               options={[
-                { value: 'basename', label: 'Folder name — web-app' },
-                { value: 'short', label: 'Shortened — ~/w/a/web-app' },
-                { value: 'tilde', label: 'Home-relative — ~/work/acme/web-app' },
-                { value: 'full', label: 'Full path' },
+                { value: 'basename', label: t('inspect.pathStyle.basename') },
+                { value: 'short', label: t('inspect.pathStyle.short') },
+                { value: 'tilde', label: t('inspect.pathStyle.tilde') },
+                { value: 'full', label: t('inspect.pathStyle.full') },
               ]}
             />
           </Field>
@@ -357,7 +374,7 @@ function SegmentInspector({
         )}
 
         {def.opts?.includes('decimals') && (
-          <Field label="Decimal places">
+          <Field label={t('inspect.decimals')}>
             <Select
               value={String(segment.options.decimals ?? 2)}
               onChange={(v) => setOpt({ decimals: Number(v) })}
@@ -372,7 +389,7 @@ function SegmentInspector({
         )}
 
         {def.opts?.includes('width') && (
-          <Field label={`Bar width — ${segment.options.width ?? 10} characters`}>
+          <Field label={t('inspect.barWidth', { n: segment.options.width ?? 10 })}>
             <input
               type="range"
               min={4}
@@ -396,16 +413,16 @@ function SegmentInspector({
           <Field
             label={
               segment.kind === 'clock'
-                ? 'date format'
+                ? t('inspect.dateFormat')
                 : segment.kind === 'command'
-                  ? 'Shell command'
-                  : 'Text'
+                  ? t('inspect.command')
+                  : t('inspect.text')
             }
             hint={
               segment.kind === 'command'
-                ? 'Runs on every status line update — keep it under a few milliseconds.'
+                ? t('inspect.commandHint')
                 : segment.kind === 'clock'
-                  ? 'Passed to date(1). Set a refresh interval below so it keeps ticking.'
+                  ? t('inspect.dateFormatHint')
                   : undefined
             }
           >
@@ -418,8 +435,8 @@ function SegmentInspector({
         )}
 
         <Toggle
-          label="Hide when empty"
-          hint="Drops the segment and its separator when the value is blank."
+          label={t('inspect.hideWhenEmpty')}
+          hint={t('inspect.hideWhenEmptyHint')}
           checked={segment.options.hideWhenEmpty !== false}
           onChange={(v) => setOpt({ hideWhenEmpty: v })}
         />
@@ -435,17 +452,18 @@ function GlobalInspector({
   cfg: Config
   onChange: (c: Partial<Config>) => void
 }) {
+  const { t } = useLang()
   return (
-    <Panel title="Style & output" subtitle="Applies to the whole status line">
+    <Panel title={t('style.title')} subtitle={t('style.subtitle')}>
       <div className="p-4 flex flex-col gap-4">
-        <Field label="Separator">
+        <Field label={t('style.separator')}>
           <div className="grid grid-cols-4 gap-1">
             {(
               [
-                ['powerline', 'Powerline'],
-                ['plain', 'Pipe'],
-                ['space', 'Spaces'],
-                ['custom', 'Custom'],
+                ['powerline', t('style.sep.powerline')],
+                ['plain', t('style.sep.plain')],
+                ['space', t('style.sep.space')],
+                ['custom', t('style.sep.custom')],
               ] as [SeparatorStyle, string][]
             ).map(([v, label]) => (
               <Button
@@ -461,7 +479,7 @@ function GlobalInspector({
         </Field>
 
         {cfg.separator === 'custom' && (
-          <Field label="Custom separator">
+          <Field label={t('style.customSeparator')}>
             <TextInput
               value={cfg.customSeparator}
               onChange={(customSeparator) => onChange({ customSeparator })}
@@ -472,19 +490,19 @@ function GlobalInspector({
 
         {cfg.separator !== 'powerline' && (
           <ColorInput
-            label="Separator colour"
+            label={t('style.separatorColour')}
             value={cfg.separatorColor}
             onChange={(separatorColor) => onChange({ separatorColor })}
           />
         )}
 
         <Toggle
-          label="Bold text"
+          label={t('style.bold')}
           checked={cfg.bold}
           onChange={(bold) => onChange({ bold })}
         />
 
-        <Field label={`Left padding — ${cfg.padding} characters`} hint="Written to settings.json.">
+        <Field label={t('style.padding', { n: cfg.padding })} hint={t('style.paddingHint')}>
           <input
             type="range"
             min={0}
@@ -496,45 +514,45 @@ function GlobalInspector({
         </Field>
 
         <Field
-          label="Refresh interval"
-          hint="Re-runs the script on a timer. Needed for clocks and background git changes."
+          label={t('style.refresh')}
+          hint={t('style.refreshHint')}
         >
           <Select
             value={String(cfg.refreshInterval ?? 0)}
             onChange={(v) => onChange({ refreshInterval: Number(v) || null })}
             options={[
-              { value: '0', label: 'Event-driven only' },
-              { value: '1', label: 'Every second' },
-              { value: '5', label: 'Every 5 seconds' },
-              { value: '30', label: 'Every 30 seconds' },
+              { value: '0', label: t('style.refresh.off') },
+              { value: '1', label: t('style.refresh.1') },
+              { value: '5', label: t('style.refresh.5') },
+              { value: '30', label: t('style.refresh.30') },
             ]}
           />
         </Field>
 
         <Field
-          label="JSON parser"
-          hint="Auto uses jq when installed and falls back to python3."
+          label={t('style.parser')}
+          hint={t('style.parserHint')}
         >
           <Select<JsonParser>
             value={cfg.parser}
             onChange={(parser) => onChange({ parser })}
             options={[
-              { value: 'auto', label: 'Auto — jq, then python3' },
-              { value: 'jq', label: 'jq only' },
-              { value: 'python3', label: 'python3 only' },
+              { value: 'auto', label: t('style.parser.auto') },
+              { value: 'jq', label: t('style.parser.jq') },
+              { value: 'python3', label: t('style.parser.python3') },
             ]}
           />
         </Field>
 
         <Toggle
-          label="Cache git lookups"
-          hint="Reuses branch and status for 3 seconds, keyed by session id. Recommended for large repos."
+          label={t('style.cacheGit')}
+          hint={t('style.cacheGitHint')}
           checked={cfg.cacheGit}
           onChange={(cacheGit) => onChange({ cacheGit })}
         />
 
         <ColorInput
-          label="Preview background"
+          label={t('style.previewBg')}
           value={cfg.terminalBg}
           onChange={(terminalBg) => onChange({ terminalBg })}
         />

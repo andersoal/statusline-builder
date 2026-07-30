@@ -3,7 +3,9 @@ import { Palette, SegmentList } from './components/Editor'
 import { Inspector } from './components/Inspector'
 import { OutputPanel } from './components/OutputPanel'
 import { Preview } from './components/Preview'
-import { Button, CopyButton } from './components/ui'
+import { Button, CopyButton, cx } from './components/ui'
+import { LANGS } from './lib/i18n'
+import { useLang } from './lib/lang-context'
 import { PRESETS, decodeConfig, defaultConfig, encodeConfig, makeSegment } from './lib/presets'
 import type { Config, Segment, SegmentKind } from './lib/types'
 
@@ -48,6 +50,7 @@ function loadInitialConfig(): Config {
 }
 
 export default function App() {
+  const { lang, setLang, t } = useLang()
   const [cfg, setCfg] = useState<Config>(loadInitialConfig)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [scenarioId, setScenarioId] = useState('typical')
@@ -118,17 +121,37 @@ export default function App() {
             </span>
             <div>
               <h1 className="text-sm font-semibold text-ink-50 leading-tight">
-                Status Line Builder
+                {t('app.title')}
               </h1>
-              <p className="text-[11px] text-ink-400 leading-tight">
-                Design a statusline.sh for Claude Code
-              </p>
+              <p className="text-[11px] text-ink-400 leading-tight">{t('app.tagline')}</p>
             </div>
+          </div>
+
+          <div
+            className="flex rounded-lg border border-ink-700 p-0.5"
+            role="group"
+            aria-label={t('app.language')}
+          >
+            {LANGS.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                onClick={() => setLang(l.id)}
+                className={cx(
+                  'h-8 rounded-md px-2 text-xs font-medium transition-colors',
+                  lang === l.id
+                    ? 'bg-ink-800 text-ink-50'
+                    : 'text-ink-400 hover:text-ink-200',
+                )}
+              >
+                {l.label}
+              </button>
+            ))}
           </div>
 
           <div className="relative">
             <Button variant="outline" onClick={() => setPresetsOpen((v) => !v)}>
-              Presets ▾
+              {t('app.presets')} ▾
             </Button>
             {presetsOpen && (
               <>
@@ -145,8 +168,8 @@ export default function App() {
                       }}
                       className="block w-full rounded-lg px-2.5 py-2 text-left hover:bg-ink-850"
                     >
-                      <span className="block text-sm text-ink-50">{p.name}</span>
-                      <span className="block text-[11px] text-ink-400">{p.desc}</span>
+                      <span className="block text-sm text-ink-50">{t(p.nameKey)}</span>
+                      <span className="block text-[11px] text-ink-400">{t(p.descKey)}</span>
                     </button>
                   ))}
                 </div>
@@ -154,14 +177,14 @@ export default function App() {
             )}
           </div>
 
-          <CopyButton text={shareUrl} label="Share link" variant="outline" />
+          <CopyButton text={shareUrl} label={t('app.shareLink')} variant="outline" />
           <a
             href="https://docs.claude.com/en/docs/claude-code/statusline"
             target="_blank"
             rel="noreferrer"
             className="text-xs text-ink-400 hover:text-ink-50 underline underline-offset-4"
           >
-            Docs
+            {t('app.docs')}
           </a>
         </div>
       </header>
@@ -205,14 +228,14 @@ export default function App() {
       </main>
 
       <footer className="border-t border-ink-800 py-6 text-center text-xs text-ink-600">
-        Everything runs in your browser — nothing is uploaded. Built against the{' '}
+        {t('app.footer.privacy')}{' '}
         <a
           className="underline underline-offset-4 hover:text-ink-400"
           href="https://docs.claude.com/en/docs/claude-code/statusline"
           target="_blank"
           rel="noreferrer"
         >
-          Claude Code status line spec
+          {t('app.footer.spec')}
         </a>
         .
       </footer>

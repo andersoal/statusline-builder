@@ -1,9 +1,11 @@
+import type { StringKey } from './i18n'
 import type { PreviewEnv, StatusLineInput } from './types'
 
 export interface Scenario {
   id: string
-  label: string
-  hint: string
+  /** i18n keys rather than literals, so the tabs follow the chosen language. */
+  labelKey: StringKey
+  hintKey: StringKey
   data: StatusLineInput
   env: PreviewEnv
 }
@@ -77,15 +79,15 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v))
 export const SCENARIOS: Scenario[] = [
   {
     id: 'typical',
-    label: 'Mid-session',
-    hint: 'Everything populated — the payload you see most of the time.',
+    labelKey: 'scenario.typical.label',
+    hintKey: 'scenario.typical.hint',
     data: baseData,
     env: baseEnv,
   },
   {
     id: 'fresh',
-    label: 'Fresh session',
-    hint: 'Before the first API call: no cost, no context, no PR, no rate limits.',
+    labelKey: 'scenario.fresh.label',
+    hintKey: 'scenario.fresh.hint',
     data: (() => {
       const d = clone(baseData)
       d.session_name = undefined
@@ -115,8 +117,8 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'worktree',
-    label: 'Worktree + agent',
-    hint: 'A --worktree session running a named agent, near the context limit.',
+    labelKey: 'scenario.worktree.label',
+    hintKey: 'scenario.worktree.hint',
     data: (() => {
       const d = clone(baseData)
       d.workspace.current_dir = '/Users/kevin/work/acme/.claude/worktrees/refactor-auth'
@@ -146,8 +148,8 @@ export const SCENARIOS: Scenario[] = [
   },
   {
     id: 'plain',
-    label: 'No git, long path',
-    hint: 'Outside a repo, deep directory — checks how paths degrade.',
+    labelKey: 'scenario.plain.label',
+    hintKey: 'scenario.plain.hint',
     data: (() => {
       const d = clone(baseData)
       d.workspace.current_dir = '/Users/kevin/Documents/notes/2026/q3/planning'
