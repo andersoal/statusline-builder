@@ -357,7 +357,10 @@ const SEGMENTS_KO: Partial<Record<SegmentKind, { label: string; desc: string }>>
     desc: 'NORMAL / INSERT / VISUAL. 중복을 피하려면 hideVimModeIndicator를 설정하세요.',
   },
   cwd: { label: '현재 디렉터리', desc: 'workspace.current_dir — Claude가 작업 중인 디렉터리.' },
-  project_dir: { label: '프로젝트 디렉터리', desc: 'workspace.project_dir — Claude Code를 실행한 위치.' },
+  project_dir: {
+    label: '프로젝트 디렉터리',
+    desc: 'workspace.project_dir — Claude Code를 실행한 위치. 워크트리 세션에서는 원본 프로젝트를 표시합니다.',
+  },
   repo: { label: '리포지토리', desc: 'origin 리모트에서 읽은 owner/name.' },
   git_branch: { label: 'Git 브랜치', desc: '`git branch --show-current`로 읽은 현재 브랜치.' },
   git_status: { label: 'Git 상태', desc: 'staged(+)와 수정된(~) 파일 수.' },

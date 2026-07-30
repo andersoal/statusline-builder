@@ -432,15 +432,25 @@ export const SEGMENT_DEFS: SegmentDef[] = [
     kind: 'project_dir',
     label: 'Project dir',
     group: 'Directory & Git',
-    desc: 'workspace.project_dir — where Claude Code was launched.',
+    desc: 'workspace.project_dir — where Claude Code was launched. Worktree sessions show the original project.',
     icon: '',
     fg: C.blue,
     bg: C.blue,
     defaults: { pathStyle: 'basename' },
     opts: ['pathStyle'],
     vars: { SL_PROJ_DIR: '.workspace.project_dir' },
-    expr: (o) => bashPathStyle('SL_PROJ_DIR', o.pathStyle),
-    preview: (d, env, o) => applyPathStyle(d.workspace.project_dir, env.home, o.pathStyle),
+    // A session launched inside a Claude Code worktree reports the worktree
+    // path (…/<project>/.claude/worktrees/<name>) as project_dir; stripping
+    // the suffix restores the original project root. A no-op everywhere else,
+    // and the worktree segment still shows the worktree name.
+    pre: (o) => `d="\${SL_PROJ_DIR%%/.claude/worktrees/*}"
+v="${bashPathStyle('d', o.pathStyle)}"`,
+    preview: (d, env, o) =>
+      applyPathStyle(
+        d.workspace.project_dir.split('/.claude/worktrees/')[0],
+        env.home,
+        o.pathStyle,
+      ),
   },
   {
     kind: 'repo',
