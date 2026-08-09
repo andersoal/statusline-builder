@@ -21,7 +21,7 @@ export function Button({
   disabled?: boolean
 }) {
   const base =
-    'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
+    'inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-all disabled:opacity-40 disabled:cursor-not-allowed'
   const sizes = { sm: 'h-7 px-2 text-xs', md: 'h-9 px-3 text-sm' }
   const variants = {
     ghost: 'text-ink-400 hover:text-ink-50 hover:bg-ink-800',

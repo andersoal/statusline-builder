@@ -46,6 +46,9 @@ const EN = {
 
   'preview.empty': 'nothing to show for this payload',
   'preview.nerdFont': 'Powerline arrows need a Nerd Font in your terminal.',
+  'preview.pin': 'Pin',
+  'preview.unpin': 'Unpin',
+  'preview.pinHint': 'Keep the preview visible while you scroll the page.',
 
   'palette.title': 'Segments',
   'palette.subtitle': 'Click to append to the status line',
@@ -211,6 +214,9 @@ const KO: Partial<Record<StringKey, string>> = {
 
   'preview.empty': '이 페이로드에서는 표시할 것이 없습니다',
   'preview.nerdFont': '파워라인 화살표는 터미널에 Nerd Font가 설치돼 있어야 보입니다.',
+  'preview.pin': '고정',
+  'preview.unpin': '고정 해제',
+  'preview.pinHint': '페이지를 내려도 미리보기가 계속 보이게 합니다.',
 
   'palette.title': '세그먼트',
   'palette.subtitle': '클릭하면 스테이터스 라인 끝에 추가됩니다',

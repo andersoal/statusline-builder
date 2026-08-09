@@ -91,12 +91,16 @@ export function Preview({
   setScenarioId,
   selectedId,
   onSelect,
+  pinned,
+  onTogglePin,
 }: {
   cfg: Config
   scenarioId: string
   setScenarioId: (id: string) => void
   selectedId: string | null
   onSelect: (id: string) => void
+  pinned: boolean
+  onTogglePin: () => void
 }) {
   const { t } = useLang()
   const scenario = SCENARIOS.find((s) => s.id === scenarioId) ?? SCENARIOS[0]
@@ -125,6 +129,22 @@ export function Preview({
             {t(s.labelKey)}
           </button>
         ))}
+
+        <button
+          type="button"
+          onClick={onTogglePin}
+          title={t('preview.pinHint')}
+          aria-pressed={pinned}
+          className={cx(
+            'ml-auto inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
+            pinned
+              ? 'bg-ink-800 text-ink-50'
+              : 'text-ink-400 hover:text-ink-200 hover:bg-ink-850',
+          )}
+        >
+          <span aria-hidden>{pinned ? '📌' : '📍'}</span>
+          {pinned ? t('preview.unpin') : t('preview.pin')}
+        </button>
       </div>
 
       <div

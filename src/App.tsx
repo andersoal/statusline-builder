@@ -7,9 +7,14 @@ import { Button, CopyButton, cx } from './components/ui'
 import { LANGS } from './lib/i18n'
 import { useLang } from './lib/lang-context'
 import { PRESETS, decodeConfig, defaultConfig, encodeConfig, makeSegment } from './lib/presets'
+import { usePublishedHeight, useScrolledPast } from './lib/sticky'
 import type { Config, Segment, SegmentKind } from './lib/types'
 
 const STORAGE_KEY = 'statusline-builder:config'
+const PIN_STORAGE_KEY = 'statusline-builder:pin-preview'
+
+/** How far the page scrolls before the header collapses out of the way. */
+const COLLAPSE_AT = 24
 const POWERLINE_TEXT = '#16181d'
 
 /** Powerline draws text on a solid block, so a colour that reads well flat is unreadable there. */
@@ -49,13 +54,37 @@ function loadInitialConfig(): Config {
   return defaultConfig()
 }
 
+function loadPinned(): boolean {
+  try {
+    return localStorage.getItem(PIN_STORAGE_KEY) === 'true'
+  } catch {
+    /* private mode — start unpinned */
+    return false
+  }
+}
+
 export default function App() {
   const { lang, setLang, t } = useLang()
   const [cfg, setCfg] = useState<Config>(loadInitialConfig)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [scenarioId, setScenarioId] = useState('typical')
   const [presetsOpen, setPresetsOpen] = useState(false)
+  const [pinned, setPinned] = useState(loadPinned)
   const listRef = useRef<HTMLDivElement>(null)
+
+  const headerRef = usePublishedHeight<HTMLElement>('--header-h')
+  const previewRef = usePublishedHeight<HTMLDivElement>('--preview-h')
+  const collapsed = useScrolledPast(COLLAPSE_AT, pinned)
+
+  const togglePin = useCallback(() => setPinned((prev) => !prev), [])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(PIN_STORAGE_KEY, String(pinned))
+    } catch {
+      /* storage unavailable — the choice lasts for this page only */
+    }
+  }, [pinned])
 
   const encoded = useMemo(() => encodeConfig(cfg), [cfg])
 
@@ -113,13 +142,36 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      <header className="sticky top-0 z-20 border-b border-ink-800 bg-ink-950/90 backdrop-blur">
-        <div className="mx-auto max-w-[1600px] px-4 py-3 flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2.5 mr-auto">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand text-ink-950 font-bold">
+      {/* Collapsing while pinned buys the pinned preview back the vertical space
+          the header would otherwise hold — and dropping the title text helps the
+          controls stay on one row on narrow screens. */}
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-20 border-b border-ink-800 bg-ink-950/90 backdrop-blur"
+      >
+        <div
+          className={cx(
+            'mx-auto max-w-[1600px] px-4 flex flex-wrap items-center gap-3',
+            'transition-[padding] duration-200 ease-out',
+            collapsed ? 'py-1.5' : 'py-3',
+          )}
+        >
+          <div className="flex items-center gap-2.5 mr-auto min-w-0">
+            <span
+              className={cx(
+                'grid place-items-center rounded-lg bg-brand text-ink-950 font-bold shrink-0',
+                'transition-all duration-200 ease-out',
+                collapsed ? 'h-7 w-7 text-sm' : 'h-8 w-8',
+              )}
+            >
               ✳
             </span>
-            <div>
+            <div
+              className={cx(
+                'overflow-hidden whitespace-nowrap transition-all duration-200 ease-out',
+                collapsed ? 'max-w-0 opacity-0' : 'max-w-64 opacity-100',
+              )}
+            >
               <h1 className="text-sm font-semibold text-ink-50 leading-tight">
                 {t('app.title')}
               </h1>
@@ -138,7 +190,8 @@ export default function App() {
                 type="button"
                 onClick={() => setLang(l.id)}
                 className={cx(
-                  'h-8 rounded-md px-2 text-xs font-medium transition-colors',
+                  'rounded-md px-2 text-xs font-medium transition-all duration-200',
+                  collapsed ? 'h-7' : 'h-8',
                   lang === l.id
                     ? 'bg-ink-800 text-ink-50'
                     : 'text-ink-400 hover:text-ink-200',
@@ -150,7 +203,11 @@ export default function App() {
           </div>
 
           <div className="relative">
-            <Button variant="outline" onClick={() => setPresetsOpen((v) => !v)}>
+            <Button
+              variant="outline"
+              size={collapsed ? 'sm' : 'md'}
+              onClick={() => setPresetsOpen((v) => !v)}
+            >
               {t('app.presets')} ▾
             </Button>
             {presetsOpen && (
@@ -182,7 +239,11 @@ export default function App() {
             href="https://docs.claude.com/en/docs/claude-code/statusline"
             target="_blank"
             rel="noreferrer"
-            className="text-xs text-ink-400 hover:text-ink-50 underline underline-offset-4"
+            className={cx(
+              'inline-block overflow-hidden whitespace-nowrap text-xs text-ink-400',
+              'underline underline-offset-4 hover:text-ink-50 transition-all duration-200 ease-out',
+              collapsed ? 'max-w-0 opacity-0' : 'max-w-24 opacity-100',
+            )}
           >
             {t('app.docs')}
           </a>
@@ -190,16 +251,42 @@ export default function App() {
       </header>
 
       <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-4 flex flex-col gap-4">
-        <Preview
-          cfg={cfg}
-          scenarioId={scenarioId}
-          setScenarioId={setScenarioId}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-        />
+        {/* Pinned, the preview sticks under the page header — at --header-h,
+            which the header measures for itself so wrapping and collapsing keep
+            the offset honest. The padding pair keeps an opaque strip either side
+            so rows scroll behind it; the negative margins give that strip back
+            to the surrounding gap. The cap stops a tall multi-line preview from
+            taking the whole screen, tighter on phones where it matters most. */}
+        <div
+          ref={previewRef}
+          className={cx(
+            pinned && 'sticky top-[var(--header-h,3.5rem)] z-10 bg-ink-950',
+            pinned && '-mt-4 pt-4 -mb-4 pb-4 overflow-y-auto',
+            pinned && 'max-h-[60dvh] lg:max-h-[calc(100dvh_-_var(--header-h,3.5rem))]',
+          )}
+        >
+          <Preview
+            cfg={cfg}
+            scenarioId={scenarioId}
+            setScenarioId={setScenarioId}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            pinned={pinned}
+            onTogglePin={togglePin}
+          />
+        </div>
 
         <div className="grid gap-4 lg:grid-cols-12 items-start">
-          <div className="lg:col-span-3 min-w-0 flex flex-col max-h-[32rem] lg:max-h-[calc(100vh-11rem)]">
+          {/* Pinned, the preview eats into what the palette can claim, or its
+              top scrolls away behind the frozen panel. */}
+          <div
+            className={cx(
+              'lg:col-span-3 min-w-0 flex flex-col max-h-[32rem]',
+              pinned
+                ? 'lg:max-h-[calc(100dvh_-_var(--header-h,3.5rem)_-_var(--preview-h,0px))]'
+                : 'lg:max-h-[calc(100vh-11rem)]',
+            )}
+          >
             <Palette cfg={cfg} onAdd={addSegment} />
           </div>
 
